@@ -388,8 +388,17 @@ const S = {
   helpSent: store.get("helpsent_" + (HS || "solo"), {}),
 };
 const cache = store.get("cache_" + HS, null);
+if (cache) setTimeout(() => nhanKhoTu(cache));
 if (cache) Object.assign(S, { questions: cache.cau_hoi?.length ? cache.cau_hoi : S.questions, teams: cache.doi, totals: cache.tong_theo_doi || {}, myServer: cache.cua_em || 0, classCards: cache.the_lop || [] });
 const connected = () => Boolean(API && HS);
+/* Kho từ + tình huống: lấy từ Sheet (tab TuVung, TinhHuong) nếu có, không thì dùng mẫu trong file */
+const KHO = { situations: DATA.situations, lexicon: DATA.lexicon };
+function nhanKhoTu(d) {
+  if (d && Array.isArray(d.tinh_huong) && d.tinh_huong.length && Array.isArray(d.tu_vung) && d.tu_vung.length) {
+    KHO.situations = d.tinh_huong; KHO.lexicon = d.tu_vung;
+    if (!KHO.situations.some(x => x.id === C.sit)) C.sit = KHO.situations[0].id;
+  }
+}
 
 function teamsList() {
   if (S.teams && S.teams.length) return S.teams;
@@ -454,6 +463,7 @@ async function poll() {
       const keep = S.help.filter(h => h.cua_em && !fromServer.has(h.ma_ban_ghi) && (S.queue.some(b => b.ma_ban_ghi === h.ma_ban_ghi) || Date.now() - (h.taoLuc || 0) < 60000) && P.cur?.helpId === h.ma_ban_ghi);
       S.help = (d.loi_nho || []).concat(keep);
       mergeMyCards(d.the_cua_em || []);
+      nhanKhoTu(d);
       store.set("cache_" + HS, d);
     }
     S.online = true; S.lastOk = Date.now();
@@ -723,11 +733,11 @@ function updateHelpBox() {
 }
 
 /* ───────────── 2. THẺ TỪ MỚI (có kiểm soát) ───────────── */
-const C = { sit: DATA.situations[0].id, text: "", showAll: false };
+const C = { sit: KHO.situations[0].id, text: "", showAll: false };
 function sentenceFor(sit, en) { return sit.mau.replace("___", en); }
 function cardKey(sitId, en) { return sitId + "|" + en; }
 function renderCards() {
-  const sit = DATA.situations.find(s => s.id === C.sit);
+  const sit = KHO.situations.find(s => s.id === C.sit);
   const input = el("input", { class: "field", id: "vi-input", placeholder: "Gõ nghĩa tiếng Việt, vd: mệt, vui, cao…", value: C.text, autocomplete: "off", "aria-label": "Nghĩa tiếng Việt em muốn nói",
     oninput: e => { C.text = e.target.value; renderSuggestions(); } });
   put($main, 
@@ -735,7 +745,7 @@ function renderCards() {
     el("p", { class: "sub" }, "Chọn tình huống, gõ điều em muốn nói bằng tiếng Việt, rồi chọn từ tiếng Anh đúng để nạp thẻ."),
     el("div", { class: "card" },
       el("h2", null, "1. Tình huống"),
-      el("div", { class: "sits" }, DATA.situations.map(s => el("button", { class: "sit" + (s.id === C.sit ? " on" : ""), onclick: () => { C.sit = s.id; C.showAll = false; renderCards(); }, "aria-pressed": s.id === C.sit },
+      el("div", { class: "sits" }, KHO.situations.map(s => el("button", { class: "sit" + (s.id === C.sit ? " on" : ""), onclick: () => { C.sit = s.id; C.showAll = false; renderCards(); }, "aria-pressed": s.id === C.sit },
         el("span", { class: "e", "aria-hidden": "true" }, s.emoji), el("b", null, s.cau_hoi), el("span", null, s.vi_tinh_huong)))),
       el("h2", { style: "margin-top:16px" }, "2. Em muốn nói gì?"),
       el("p", { class: "sub" }, el("button", { class: "tool listen", onclick: () => speak(sit.cau_hoi) }, "🔊 " + sit.cau_hoi), " → ", el("b", null, sit.mau)),
@@ -747,8 +757,8 @@ function renderCards() {
 function renderSuggestions() {
   const box = document.getElementById("sugg");
   if (!box) return;
-  const sit = DATA.situations.find(s => s.id === C.sit);
-  const words = DATA.lexicon.filter(w => w.tinh_huong === C.sit);
+  const sit = KHO.situations.find(s => s.id === C.sit);
+  const words = KHO.lexicon.filter(w => w.tinh_huong === C.sit);
   const t = boDau(C.text);
   const matches = t ? words.filter(w => w.vi.some(v => boDau(v).includes(t) || (t.length >= 2 && t.includes(boDau(v))))) : [];
   const shown = C.showAll ? words : matches;
@@ -785,7 +795,7 @@ function renderDeck() {
   if (!cards.length) { put(box, el("p", { class: "note" }, "Chưa có thẻ nào. Nạp thẻ đầu tiên ở trên nhé!")); return; }
   put(box, ...cards.map(cd => {
     const st = S.queue.some(b => b.ma_ban_ghi === cd.ma_ban_ghi) ? "cho_mang" : (cd.trang_thai || "rieng");
-    const lex = DATA.lexicon.find(w => w.en === cd.tu_tieng_anh);
+    const lex = KHO.lexicon.find(w => w.en === cd.tu_tieng_anh);
     const ex = String(cd.tinh_huong_mau || "").split(" — ")[1] || cd.tu_tieng_anh;
     return el("div", { class: "sugg" },
       el("span", { class: "e", "aria-hidden": "true" }, lex?.emoji || "🃏"),
@@ -841,7 +851,7 @@ function sendHelp(h, text) {
 /* ───────────── 4. BẠN NẠP – BẠN DẠY (thầy chia sẻ màn hình) ───────────── */
 function boardApp() {
   const B = { cards: [], order: [], i: 0, reveal: false, teams: [], totals: {}, err: "" };
-  const demo = () => DATA.lexicon.filter(w => w.tinh_huong === "look").slice(0, 6).map((w, i) => ({ ma_ban_ghi: "demo" + i, ten_hoc_sinh: ["Na", "Bin", "Bông", "Tí", "Su", "Mít"][i], tu_tieng_anh: w.en, nghia_tieng_viet: w.vi[0], tinh_huong_mau: `How does he look? — He looks ${w.en}.` }));
+  const demo = () => KHO.lexicon.filter(w => w.tinh_huong === "look").slice(0, 6).map((w, i) => ({ ma_ban_ghi: "demo" + i, ten_hoc_sinh: ["Na", "Bin", "Bông", "Tí", "Su", "Mít"][i], tu_tieng_anh: w.en, nghia_tieng_viet: w.vi[0], tinh_huong_mau: `How does he look? — He looks ${w.en}.` }));
   function roundRobin(cards) {
     const by = {}; cards.forEach(c => (by[c.ten_hoc_sinh] ||= []).push(c));
     Object.values(by).forEach(a => a.sort(() => Math.random() - .5));
@@ -851,7 +861,7 @@ function boardApp() {
   }
   async function load() {
     if (API) {
-      try { const d = await apiGet({}); B.teams = d.doi; B.totals = d.tong_theo_doi || {}; const ids = B.cards.map(c => c.ma_ban_ghi).join(); B.cards = d.the_lop || []; if (ids !== B.cards.map(c => c.ma_ban_ghi).join() || !B.order.length) B.order = roundRobin(B.cards); B.err = ""; }
+      try { const d = await apiGet({}); nhanKhoTu(d); B.teams = d.doi; B.totals = d.tong_theo_doi || {}; const ids = B.cards.map(c => c.ma_ban_ghi).join(); B.cards = d.the_lop || []; if (ids !== B.cards.map(c => c.ma_ban_ghi).join() || !B.order.length) B.order = roundRobin(B.cards); B.err = ""; }
       catch { B.err = "Mạng chậm — đang dùng dữ liệu đã tải."; }
     }
     if (!B.cards.length && !API) { B.cards = demo(); B.order = roundRobin(B.cards); }
@@ -860,8 +870,8 @@ function boardApp() {
   function draw() {
     const card = B.order[B.i % Math.max(1, B.order.length)];
     const [question, sentence] = String(card?.tinh_huong_mau || "").split(" — ");
-    const sit = DATA.situations.find(s => s.cau_hoi.replace(/\?$/, "").toLowerCase() === String(question || "").replace(/\?$/, "").toLowerCase()) || DATA.situations[0];
-    const lex = card && DATA.lexicon.find(w => w.en === card.tu_tieng_anh);
+    const sit = KHO.situations.find(s => s.cau_hoi.replace(/\?$/, "").toLowerCase() === String(question || "").replace(/\?$/, "").toLowerCase()) || KHO.situations[0];
+    const lex = card && KHO.lexicon.find(w => w.en === card.tu_tieng_anh);
     const teams = B.teams.length ? B.teams : teamsList();
     put($app, el("div", { class: "board" },
       el("header", { class: "top" }, el("div", { class: "top-in" },
