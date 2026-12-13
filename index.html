@@ -1,0 +1,945 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f6f5c">
+<title>Sân chơi tiếng Anh · Giải cứu con tin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #fbf6ec; --card: #ffffff; --ink: #24312d; --mute: #6a7a74; --line: #e7dfcf;
+    --green: #1f6f5c; --green-2: #2f9e7f; --green-soft: #e3f3ec;
+    --sun: #f4b63f; --sun-soft: #fff3d6; --coral: #e8735a; --coral-soft: #fde9e3;
+    --sky: #3d7fd6; --sky-soft: #e6f0fc; --lilac: #8d6bd6; --lilac-soft: #f0eafc;
+    --r: 18px; --shadow: 0 2px 0 rgba(36,49,45,.06), 0 8px 24px rgba(36,49,45,.07);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); }
+  body { font-family: "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 17px; line-height: 1.45; }
+  button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
+  input { font: inherit; }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 0 14px calc(96px + env(safe-area-inset-bottom)); }
+
+  /* Thanh tiến độ 2 nhóm (luôn ở trên cùng) */
+  .top { position: sticky; top: 0; z-index: 20; background: rgba(251,246,236,.94); backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line); padding: 8px 14px 10px; }
+  .top-in { max-width: 720px; margin: 0 auto; }
+  .hello { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; color: var(--mute); margin-bottom: 6px; }
+  .hello b { color: var(--ink); }
+  .pill { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 800; padding: 3px 9px; border-radius: 99px;
+    background: var(--green-soft); color: var(--green); white-space: nowrap; }
+  .pill.wait { background: var(--sun-soft); color: #8a5a00; }
+  .pill.solo { background: #eef0ef; color: var(--mute); }
+  .teams { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .team { background: var(--card); border: 2px solid var(--line); border-radius: 14px; padding: 6px 9px 8px; }
+  .team.mine { border-color: var(--green-2); }
+  .team-h { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; font-size: 13px; font-weight: 800; }
+  .team-h span { color: var(--mute); font-weight: 700; white-space: nowrap; }
+  .bar { height: 12px; background: #f1ebde; border-radius: 99px; overflow: hidden; margin-top: 5px; }
+  .bar i { display: block; height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, var(--green-2), var(--green));
+    transition: width .6s cubic-bezier(.2,.8,.2,1); }
+  .team:nth-child(2) .bar i { background: linear-gradient(90deg, #6aa7ee, var(--sky)); }
+  .goal { font-size: 12px; font-weight: 800; color: var(--green); margin-top: 3px; }
+
+  /* Thẻ */
+  .card { background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); padding: 18px; margin-top: 14px; }
+  h1 { font-size: 24px; margin: 18px 0 2px; line-height: 1.2; font-weight: 900; }
+  h2 { font-size: 19px; margin: 0 0 8px; font-weight: 900; }
+  .sub { color: var(--mute); margin: 0; font-size: 15px; }
+  .chips { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 6px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip { flex: none; min-height: 40px; padding: 7px 14px; border-radius: 99px; background: var(--card); border: 2px solid var(--line);
+    font-weight: 800; font-size: 15px; }
+  .chip.on { background: var(--green); border-color: var(--green); color: #fff; }
+
+  /* Màn cứu con tin */
+  .scene { display: flex; align-items: center; gap: 12px; }
+  .cage { position: relative; width: 74px; height: 74px; flex: none; border-radius: 18px; background: var(--sun-soft);
+    display: grid; place-items: center; font-size: 42px; }
+  .cage::after { content: ""; position: absolute; inset: 6px; border-radius: 12px;
+    background: repeating-linear-gradient(90deg, transparent 0 9px, rgba(120,90,40,.55) 9px 12px); transition: transform .5s, opacity .5s; }
+  .cage.free::after { transform: translateY(-80px); opacity: 0; }
+  .cage.free { animation: hop .7s ease; background: var(--green-soft); }
+  @keyframes hop { 30% { transform: translateY(-10px) rotate(-6deg); } 60% { transform: translateY(0) rotate(4deg); } }
+  .qno { font-size: 13px; color: var(--mute); font-weight: 800; }
+  .qtext { font-size: 22px; font-weight: 900; line-height: 1.3; margin: 2px 0 0; }
+  .tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 4px; }
+  .tool { min-height: 44px; padding: 8px 14px; border-radius: 14px; background: #f4f0e6; font-weight: 800; font-size: 15px; }
+  .tool.listen { background: var(--sky-soft); color: #1d4f94; }
+  .vi { background: var(--sun-soft); border-radius: 12px; padding: 9px 12px; margin-top: 8px; font-size: 15px; }
+  .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+  .choice { min-height: 62px; padding: 10px; border-radius: 16px; background: var(--card); border: 3px solid var(--line);
+    font-weight: 900; font-size: 19px; transition: transform .08s, border-color .2s, background .2s; }
+  .choice:active { transform: scale(.97); }
+  .choice.off { opacity: .35; text-decoration: line-through; pointer-events: none; }
+  .choice.ok { border-color: var(--green-2); background: var(--green-soft); }
+  .slots { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 16px; min-height: 52px; }
+  .slot { width: 40px; height: 50px; border-radius: 10px; border: 3px solid var(--line); display: grid; place-items: center;
+    font-size: 24px; font-weight: 900; text-transform: lowercase; background: #fff; }
+  .slot.good { border-color: var(--green-2); background: var(--green-soft); }
+  .slot.bad { border-color: var(--coral); background: var(--coral-soft); }
+  .slot.next { border-style: dashed; border-color: var(--green-2); }
+  .tiles { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 14px; }
+  .tile { width: 48px; height: 52px; border-radius: 12px; background: var(--lilac-soft); color: #4b2fa0; font-size: 24px; font-weight: 900;
+    box-shadow: 0 3px 0 #d8ccf3; }
+  .tile:active { transform: translateY(2px); box-shadow: 0 1px 0 #d8ccf3; }
+  .tile.used { visibility: hidden; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+  .btn { min-height: 52px; padding: 12px 18px; border-radius: 16px; font-weight: 900; font-size: 17px; background: var(--green); color: #fff; flex: 1; }
+  .btn.alt { background: #f1ebde; color: var(--ink); }
+  .btn.help { background: var(--lilac-soft); color: #4b2fa0; }
+  .btn.sun { background: var(--sun); color: #3d2a00; }
+  .btn:disabled { opacity: .45; }
+  .feedback { border-radius: 16px; padding: 14px; margin-top: 14px; font-weight: 800; }
+  .feedback.try { background: var(--sun-soft); }
+  .feedback.win { background: var(--green-soft); color: var(--green); font-size: 19px; text-align: center; }
+  .note { font-size: 14px; color: var(--mute); margin-top: 8px; }
+  .help-box { margin-top: 14px; border-radius: 16px; background: var(--lilac-soft); padding: 12px 14px; }
+  .help-box b { color: #4b2fa0; }
+  .msg { background: #fff; border-radius: 12px; padding: 8px 11px; margin-top: 8px; font-weight: 800; }
+
+  /* Thanh điều hướng dưới (dễ bấm bằng ngón cái) */
+  .nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: #fff; border-top: 1px solid var(--line);
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); }
+  .nav-in { max-width: 720px; margin: 0 auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .nav button { min-height: 58px; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 800; color: var(--mute); position: relative; }
+  .nav button .ic { font-size: 24px; line-height: 1; }
+  .nav button.on { background: var(--green-soft); color: var(--green); }
+  .badge { position: absolute; top: 4px; right: calc(50% - 26px); min-width: 20px; height: 20px; border-radius: 99px; background: var(--coral);
+    color: #fff; font-size: 12px; display: grid; place-items: center; padding: 0 5px; }
+
+  /* Thẻ từ */
+  .sits { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 10px; }
+  .sit { text-align: left; padding: 12px; border-radius: 16px; background: #fff; border: 3px solid var(--line); min-height: 76px; }
+  .sit.on { border-color: var(--green-2); background: var(--green-soft); }
+  .sit .e { font-size: 26px; }
+  .sit b { display: block; font-size: 15px; }
+  .sit span { font-size: 13px; color: var(--mute); }
+  .field { width: 100%; min-height: 54px; border-radius: 16px; border: 3px solid var(--line); padding: 10px 14px; font-size: 18px; background: #fff; margin-top: 10px; }
+  .field:focus { outline: none; border-color: var(--green-2); }
+  .sugg { display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 16px; border: 2px solid var(--line); margin-top: 8px; background: #fff; }
+  .sugg .e { font-size: 30px; }
+  .sugg .t { flex: 1; min-width: 0; }
+  .sugg .en { font-size: 20px; font-weight: 900; }
+  .sugg .ex { font-size: 14px; color: var(--mute); }
+  .mini { min-height: 44px; min-width: 44px; padding: 8px 12px; border-radius: 12px; font-weight: 900; background: var(--sky-soft); color: #1d4f94; }
+  .mini.add { background: var(--green); color: #fff; }
+  .mini.done { background: #eef0ef; color: var(--mute); }
+  .status { font-size: 12px; font-weight: 800; padding: 2px 8px; border-radius: 99px; white-space: nowrap; }
+  .st-cho_duyet { background: var(--sun-soft); color: #8a5a00; }
+  .st-da_duyet { background: var(--green-soft); color: var(--green); }
+  .st-tu_choi { background: var(--coral-soft); color: #9a3b26; }
+  .st-cho_mang { background: #eef0ef; color: var(--mute); }
+
+  /* Bảng lớp & thầy */
+  .board { min-height: 100vh; display: flex; flex-direction: column; }
+  .stage { flex: 1; display: grid; place-items: center; text-align: center; padding: 20px; }
+  .owner { font-size: 22px; font-weight: 900; color: var(--green); }
+  .big-e { font-size: 110px; line-height: 1.1; }
+  .big-q { font-size: 44px; font-weight: 900; line-height: 1.15; margin: 8px 0; }
+  .big-a { font-size: 52px; font-weight: 900; color: var(--green); }
+  .big-vi { font-size: 26px; color: var(--mute); font-weight: 800; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { font-size: 13px; color: var(--mute); }
+  .confetti { position: fixed; inset: 0; pointer-events: none; z-index: 50; overflow: hidden; }
+  .confetti i { position: absolute; top: -20px; width: 10px; height: 14px; border-radius: 3px; animation: fall 1.6s ease-in forwards; }
+  @keyframes fall { to { transform: translateY(105vh) rotate(540deg); } }
+  .toast { position: fixed; left: 50%; bottom: calc(86px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 60; background: var(--ink); color: #fff;
+    padding: 10px 16px; border-radius: 14px; font-weight: 800; font-size: 15px; max-width: 90vw; text-align: center; }
+  @media (max-width: 380px) { .qtext { font-size: 20px; } .choice { font-size: 17px; } .tile { width: 42px; } .slot { width: 34px; } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+/* ═══════════════════════════════════════════════════════════════════════════
+   CẤU HÌNH — DÁN URL WEB APP CỦA GOOGLE APPS SCRIPT VÀO GIỮA HAI DẤU NGOẶC KÉP
+   Ví dụ: const API_URL = "https://script.google.com/macros/s/AKfy..../exec";
+   Để trống "" thì app chạy chế độ tự học bằng dữ liệu mẫu (không đồng bộ lớp).
+   ═══════════════════════════════════════════════════════════════════════════ */
+const API_URL = "https://script.google.com/macros/s/AKfycbzjS7niJt4ns6BkpUpYVO7OgOLCuVqo5PGhNrCrtZsIQ1C9fsdEe-dYdmWluq_0ylbp/exec";
+
+/* Đường dẫn:
+   index.html?hs=MÃ_EM   → màn hình của từng em (link riêng thầy gửi qua Zalo)
+   index.html?man=lop    → "Bạn nạp – Bạn dạy" (thầy chia sẻ màn hình trên Zoom)
+   index.html?gv=1       → màn hình của thầy (cần mã PIN)                           */
+
+const DATA = {
+  "questions": [
+    {"id":"T01","chu_de":"thoi_gian","loai_cau":"don_vi_thoi_gian","kieu":"chon","cau_hoi":"How many seconds are in one minute?","noi_dung_nghe":"","goi_y_tieng_viet":"Một phút có bao nhiêu giây?","dap_an_dung":"60","luachon_1":"60","luachon_2":"30","luachon_3":"100","luachon_4":"12"},
+    {"id":"T02","chu_de":"thoi_gian","loai_cau":"don_vi_thoi_gian","kieu":"chon","cau_hoi":"How many minutes are in one hour?","noi_dung_nghe":"","goi_y_tieng_viet":"Một giờ có bao nhiêu phút?","dap_an_dung":"60","luachon_1":"24","luachon_2":"60","luachon_3":"30","luachon_4":"100"},
+    {"id":"T03","chu_de":"thoi_gian","loai_cau":"don_vi_thoi_gian","kieu":"chon","cau_hoi":"How many hours are in one day?","noi_dung_nghe":"","goi_y_tieng_viet":"Một ngày có bao nhiêu giờ?","dap_an_dung":"24","luachon_1":"12","luachon_2":"24","luachon_3":"60","luachon_4":"7"},
+    {"id":"T04","chu_de":"thoi_gian","loai_cau":"don_vi_thoi_gian","kieu":"chon","cau_hoi":"Which is longer: one minute or one hour?","noi_dung_nghe":"","goi_y_tieng_viet":"Cái nào dài hơn: một phút hay một giờ?","dap_an_dung":"one hour","luachon_1":"one minute","luachon_2":"one hour","luachon_3":"","luachon_4":""},
+    {"id":"T05","chu_de":"thoi_gian","loai_cau":"don_vi_thoi_gian","kieu":"chon","cau_hoi":"Which is shorter: a second or a minute?","noi_dung_nghe":"","goi_y_tieng_viet":"Cái nào ngắn hơn: một giây hay một phút?","dap_an_dung":"a second","luachon_1":"a second","luachon_2":"a minute","luachon_3":"","luachon_4":""},
+    {"id":"T06","chu_de":"thoi_gian","loai_cau":"don_vi_thoi_gian","kieu":"chon","cau_hoi":"Half an hour = ___ minutes","noi_dung_nghe":"Half an hour equals how many minutes?","goi_y_tieng_viet":"Nửa giờ bằng bao nhiêu phút?","dap_an_dung":"30","luachon_1":"15","luachon_2":"30","luachon_3":"45","luachon_4":"60"},
+    {"id":"T07","chu_de":"thoi_gian","loai_cau":"don_vi_thoi_gian","kieu":"chon","cau_hoi":"A quarter of an hour = ___ minutes","noi_dung_nghe":"A quarter of an hour equals how many minutes?","goi_y_tieng_viet":"Một phần tư giờ (15 phút) — 'quarter' nghĩa là một phần tư","dap_an_dung":"15","luachon_1":"15","luachon_2":"25","luachon_3":"30","luachon_4":"45"},
+    {"id":"T08","chu_de":"thoi_gian","loai_cau":"nhip_gio","kieu":"chon","cau_hoi":"🕘 9:00 — What time is it?","noi_dung_nghe":"What time is it? It is nine o'clock.","goi_y_tieng_viet":"Chín giờ đúng","dap_an_dung":"nine o'clock","luachon_1":"nine o'clock","luachon_2":"half past nine","luachon_3":"ten o'clock","luachon_4":"a quarter past nine"},
+    {"id":"T09","chu_de":"thoi_gian","loai_cau":"nhip_gio","kieu":"chon","cau_hoi":"🕢 7:30 — What time is it?","noi_dung_nghe":"","goi_y_tieng_viet":"Bảy giờ rưỡi — 'half past' = rưỡi","dap_an_dung":"half past seven","luachon_1":"half past seven","luachon_2":"half past six","luachon_3":"seven o'clock","luachon_4":"a quarter past seven"},
+    {"id":"T10","chu_de":"thoi_gian","loai_cau":"nhip_gio","kieu":"chon","cau_hoi":"🕒 3:15 — What time is it?","noi_dung_nghe":"","goi_y_tieng_viet":"Ba giờ mười lăm — 'a quarter past' = quá 15 phút","dap_an_dung":"a quarter past three","luachon_1":"a quarter past three","luachon_2":"a quarter to three","luachon_3":"half past three","luachon_4":"three o'clock"},
+    {"id":"T11","chu_de":"thoi_gian","loai_cau":"nhip_gio","kieu":"chon","cau_hoi":"🕘 8:45 — What time is it?","noi_dung_nghe":"","goi_y_tieng_viet":"Chín giờ kém mười lăm — 'a quarter to' = kém 15 phút","dap_an_dung":"a quarter to nine","luachon_1":"a quarter to eight","luachon_2":"a quarter to nine","luachon_3":"a quarter past eight","luachon_4":"half past eight"},
+    {"id":"T12","chu_de":"thoi_gian","loai_cau":"nhip_gio","kieu":"chon","cau_hoi":"It is half past ten. Thirty minutes later, it is ___.","noi_dung_nghe":"","goi_y_tieng_viet":"Mười giờ rưỡi, thêm 30 phút nữa là mấy giờ?","dap_an_dung":"eleven o'clock","luachon_1":"ten o'clock","luachon_2":"eleven o'clock","luachon_3":"half past eleven","luachon_4":"a quarter past ten"},
+    {"id":"T13","chu_de":"thoi_gian","loai_cau":"nhip_gio","kieu":"chon","cau_hoi":"It is three o'clock. One hour later, it is ___.","noi_dung_nghe":"","goi_y_tieng_viet":"Ba giờ, thêm 1 giờ nữa","dap_an_dung":"four o'clock","luachon_1":"two o'clock","luachon_2":"four o'clock","luachon_3":"half past three","luachon_4":"five o'clock"},
+    {"id":"T14","chu_de":"thoi_gian","loai_cau":"nhip_gio","kieu":"chon","cau_hoi":"It is half past two. One hour later, it is ___.","noi_dung_nghe":"","goi_y_tieng_viet":"Hai giờ rưỡi, thêm 1 giờ nữa","dap_an_dung":"half past three","luachon_1":"half past three","luachon_2":"three o'clock","luachon_3":"half past two","luachon_4":"half past four"},
+    {"id":"T15","chu_de":"thoi_gian","loai_cau":"nhip_gio","kieu":"danh_van","cau_hoi":"🕐 1:00 — It is ___ o'clock. Spell the number!","noi_dung_nghe":"one","goi_y_tieng_viet":"Một giờ — đánh vần số 1","dap_an_dung":"one","luachon_1":"","luachon_2":"","luachon_3":"","luachon_4":""},
+    {"id":"S01","chu_de":"so_spelling","loai_cau":"nghe_so","kieu":"chon","cau_hoi":"🔊 Listen! Which number do you hear?","noi_dung_nghe":"thirteen","goi_y_tieng_viet":"Bấm loa để nghe — chú ý đuôi -teen (13) hay -ty (30)","dap_an_dung":"13","luachon_1":"13","luachon_2":"30","luachon_3":"3","luachon_4":"31"},
+    {"id":"S02","chu_de":"so_spelling","loai_cau":"nghe_so","kieu":"chon","cau_hoi":"🔊 Listen! Which number do you hear?","noi_dung_nghe":"thirty","goi_y_tieng_viet":"Đuôi -ty nhấn âm đầu: THIR-ty","dap_an_dung":"30","luachon_1":"13","luachon_2":"30","luachon_3":"33","luachon_4":"3"},
+    {"id":"S03","chu_de":"so_spelling","loai_cau":"nghe_so","kieu":"chon","cau_hoi":"🔊 Listen! Which number do you hear?","noi_dung_nghe":"fourteen","goi_y_tieng_viet":"Đuôi -teen kéo dài, nhấn ở cuối: four-TEEN","dap_an_dung":"14","luachon_1":"14","luachon_2":"40","luachon_3":"4","luachon_4":"44"},
+    {"id":"S04","chu_de":"so_spelling","loai_cau":"nghe_so","kieu":"chon","cau_hoi":"🔊 Listen! Which number do you hear?","noi_dung_nghe":"forty","goi_y_tieng_viet":"FOR-ty, nhấn âm đầu","dap_an_dung":"40","luachon_1":"14","luachon_2":"40","luachon_3":"4","luachon_4":"41"},
+    {"id":"S05","chu_de":"so_spelling","loai_cau":"nghe_so","kieu":"chon","cau_hoi":"🔊 Listen! Which number do you hear?","noi_dung_nghe":"fifteen","goi_y_tieng_viet":"fif-TEEN","dap_an_dung":"15","luachon_1":"15","luachon_2":"50","luachon_3":"5","luachon_4":"55"},
+    {"id":"S06","chu_de":"so_spelling","loai_cau":"nghe_so","kieu":"chon","cau_hoi":"🔊 Listen! Which number do you hear?","noi_dung_nghe":"fifty","goi_y_tieng_viet":"FIF-ty","dap_an_dung":"50","luachon_1":"15","luachon_2":"50","luachon_3":"5","luachon_4":"51"},
+    {"id":"S07","chu_de":"so_spelling","loai_cau":"nghe_so","kieu":"chon","cau_hoi":"🔊 Listen! Which number do you hear?","noi_dung_nghe":"sixteen","goi_y_tieng_viet":"six-TEEN","dap_an_dung":"16","luachon_1":"16","luachon_2":"60","luachon_3":"6","luachon_4":"66"},
+    {"id":"S08","chu_de":"so_spelling","loai_cau":"nghe_so","kieu":"chon","cau_hoi":"🔊 Listen! Which number do you hear?","noi_dung_nghe":"ninety","goi_y_tieng_viet":"NINE-ty","dap_an_dung":"90","luachon_1":"19","luachon_2":"90","luachon_3":"9","luachon_4":"99"},
+    {"id":"S09","chu_de":"so_spelling","loai_cau":"nghe_so","kieu":"chon","cau_hoi":"🔊 Listen! Which number do you hear?","noi_dung_nghe":"twelve","goi_y_tieng_viet":"twelve = 12 (không có -teen)","dap_an_dung":"12","luachon_1":"12","luachon_2":"20","luachon_3":"2","luachon_4":"22"},
+    {"id":"S10","chu_de":"so_spelling","loai_cau":"nghe_so","kieu":"chon","cau_hoi":"🔊 Listen! Which number do you hear?","noi_dung_nghe":"eighty","goi_y_tieng_viet":"EIGH-ty","dap_an_dung":"80","luachon_1":"18","luachon_2":"80","luachon_3":"8","luachon_4":"88"},
+    {"id":"S11","chu_de":"so_spelling","loai_cau":"spelling","kieu":"danh_van","cau_hoi":"Spell the number: 13","noi_dung_nghe":"thirteen","goi_y_tieng_viet":"Số 13 — đuôi -teen","dap_an_dung":"thirteen","luachon_1":"","luachon_2":"","luachon_3":"","luachon_4":""},
+    {"id":"S12","chu_de":"so_spelling","loai_cau":"spelling","kieu":"danh_van","cau_hoi":"Spell the number: 30","noi_dung_nghe":"thirty","goi_y_tieng_viet":"Số 30 — đuôi -ty","dap_an_dung":"thirty","luachon_1":"","luachon_2":"","luachon_3":"","luachon_4":""},
+    {"id":"S13","chu_de":"so_spelling","loai_cau":"spelling","kieu":"danh_van","cau_hoi":"Spell the number: 40","noi_dung_nghe":"forty","goi_y_tieng_viet":"Số 40 — chú ý: forty KHÔNG có chữ u","dap_an_dung":"forty","luachon_1":"","luachon_2":"","luachon_3":"","luachon_4":""},
+    {"id":"S14","chu_de":"so_spelling","loai_cau":"spelling","kieu":"danh_van","cau_hoi":"Spell the number: 15","noi_dung_nghe":"fifteen","goi_y_tieng_viet":"Số 15 — five đổi thành fif-","dap_an_dung":"fifteen","luachon_1":"","luachon_2":"","luachon_3":"","luachon_4":""},
+    {"id":"S15","chu_de":"so_spelling","loai_cau":"spelling","kieu":"danh_van","cau_hoi":"Spell the number: 12","noi_dung_nghe":"twelve","goi_y_tieng_viet":"Số 12","dap_an_dung":"twelve","luachon_1":"","luachon_2":"","luachon_3":"","luachon_4":""},
+    {"id":"S16","chu_de":"so_spelling","loai_cau":"spelling","kieu":"danh_van","cau_hoi":"Spell the number: 20","noi_dung_nghe":"twenty","goi_y_tieng_viet":"Số 20","dap_an_dung":"twenty","luachon_1":"","luachon_2":"","luachon_3":"","luachon_4":""},
+    {"id":"S17","chu_de":"so_spelling","loai_cau":"spelling","kieu":"danh_van","cau_hoi":"Spell the number: 11","noi_dung_nghe":"eleven","goi_y_tieng_viet":"Số 11","dap_an_dung":"eleven","luachon_1":"","luachon_2":"","luachon_3":"","luachon_4":""},
+    {"id":"S18","chu_de":"so_spelling","loai_cau":"spelling","kieu":"danh_van","cau_hoi":"Spell the number: 8","noi_dung_nghe":"eight","goi_y_tieng_viet":"Số 8","dap_an_dung":"eight","luachon_1":"","luachon_2":"","luachon_3":"","luachon_4":""},
+    {"id":"S19","chu_de":"so_spelling","loai_cau":"spelling","kieu":"chon","cau_hoi":"Which one is 14?","noi_dung_nghe":"","goi_y_tieng_viet":"Số 14 viết thế nào?","dap_an_dung":"fourteen","luachon_1":"fourteen","luachon_2":"forteen","luachon_3":"fourty","luachon_4":"fourtin"},
+    {"id":"S20","chu_de":"so_spelling","loai_cau":"spelling","kieu":"chon","cau_hoi":"Which number is 'forty'?","noi_dung_nghe":"forty","goi_y_tieng_viet":"forty là số mấy?","dap_an_dung":"40","luachon_1":"14","luachon_2":"40","luachon_3":"4","luachon_4":"44"},
+    {"id":"C01","chu_de":"cam_xuc_ngoai_hinh","loai_cau":"cam_xuc","kieu":"chon","cau_hoi":"😀 How does she feel? She feels ___.","noi_dung_nghe":"","goi_y_tieng_viet":"Bạn ấy đang cảm thấy thế nào?","dap_an_dung":"happy","luachon_1":"happy","luachon_2":"sad","luachon_3":"angry","luachon_4":"tired"},
+    {"id":"C02","chu_de":"cam_xuc_ngoai_hinh","loai_cau":"cam_xuc","kieu":"chon","cau_hoi":"😢 How does he feel? He feels ___.","noi_dung_nghe":"","goi_y_tieng_viet":"Bạn ấy đang khóc","dap_an_dung":"sad","luachon_1":"happy","luachon_2":"sad","luachon_3":"hungry","luachon_4":"tall"},
+    {"id":"C03","chu_de":"cam_xuc_ngoai_hinh","loai_cau":"cam_xuc","kieu":"chon","cau_hoi":"😡 How does he look? He looks ___.","noi_dung_nghe":"","goi_y_tieng_viet":"Mặt bạn ấy đỏ lên vì giận","dap_an_dung":"angry","luachon_1":"angry","luachon_2":"happy","luachon_3":"sleepy","luachon_4":"short"},
+    {"id":"C04","chu_de":"cam_xuc_ngoai_hinh","loai_cau":"cam_xuc","kieu":"chon","cau_hoi":"🥱 How does she look? She looks ___.","noi_dung_nghe":"","goi_y_tieng_viet":"Bạn ấy ngáp, muốn đi ngủ","dap_an_dung":"sleepy","luachon_1":"sleepy","luachon_2":"hungry","luachon_3":"happy","luachon_4":"strong"},
+    {"id":"C05","chu_de":"cam_xuc_ngoai_hinh","loai_cau":"cam_xuc","kieu":"chon","cau_hoi":"😨 How does he feel? He feels ___.","noi_dung_nghe":"","goi_y_tieng_viet":"Bạn ấy sợ hãi","dap_an_dung":"scared","luachon_1":"scared","luachon_2":"excited","luachon_3":"full","luachon_4":"tall"},
+    {"id":"C06","chu_de":"cam_xuc_ngoai_hinh","loai_cau":"ngoai_hinh","kieu":"chon","cau_hoi":"🦒 The giraffe is very ___.","noi_dung_nghe":"","goi_y_tieng_viet":"Con hươu cao cổ rất ...","dap_an_dung":"tall","luachon_1":"tall","luachon_2":"short","luachon_3":"small","luachon_4":"sad"},
+    {"id":"C07","chu_de":"cam_xuc_ngoai_hinh","loai_cau":"ngoai_hinh","kieu":"chon","cau_hoi":"🐭 The mouse is ___.","noi_dung_nghe":"","goi_y_tieng_viet":"Con chuột ...","dap_an_dung":"small","luachon_1":"big","luachon_2":"small","luachon_3":"tall","luachon_4":"old"},
+    {"id":"C08","chu_de":"cam_xuc_ngoai_hinh","loai_cau":"cam_xuc","kieu":"danh_van","cau_hoi":"😀 I feel ___! Spell it.","noi_dung_nghe":"happy","goi_y_tieng_viet":"Vui — đánh vần","dap_an_dung":"happy","luachon_1":"","luachon_2":"","luachon_3":"","luachon_4":""},
+    {"id":"D01","chu_de":"thu_ngay_thang","loai_cau":"thu","kieu":"chon","cau_hoi":"What day comes after Monday?","noi_dung_nghe":"","goi_y_tieng_viet":"Sau thứ Hai là thứ mấy?","dap_an_dung":"Tuesday","luachon_1":"Sunday","luachon_2":"Tuesday","luachon_3":"Wednesday","luachon_4":"Friday"},
+    {"id":"D02","chu_de":"thu_ngay_thang","loai_cau":"thu","kieu":"chon","cau_hoi":"What day comes before Sunday?","noi_dung_nghe":"","goi_y_tieng_viet":"Trước Chủ nhật là thứ mấy?","dap_an_dung":"Saturday","luachon_1":"Saturday","luachon_2":"Monday","luachon_3":"Friday","luachon_4":"Thursday"},
+    {"id":"D03","chu_de":"thu_ngay_thang","loai_cau":"thu","kieu":"chon","cau_hoi":"How many days are in a week?","noi_dung_nghe":"","goi_y_tieng_viet":"Một tuần có mấy ngày?","dap_an_dung":"7","luachon_1":"5","luachon_2":"7","luachon_3":"10","luachon_4":"12"},
+    {"id":"D04","chu_de":"thu_ngay_thang","loai_cau":"thang","kieu":"chon","cau_hoi":"What month comes after March?","noi_dung_nghe":"","goi_y_tieng_viet":"Sau tháng Ba là tháng mấy?","dap_an_dung":"April","luachon_1":"May","luachon_2":"April","luachon_3":"February","luachon_4":"June"},
+    {"id":"D05","chu_de":"thu_ngay_thang","loai_cau":"thang","kieu":"chon","cau_hoi":"The first month of the year is ___.","noi_dung_nghe":"","goi_y_tieng_viet":"Tháng đầu tiên trong năm","dap_an_dung":"January","luachon_1":"January","luachon_2":"June","luachon_3":"December","luachon_4":"July"},
+    {"id":"D06","chu_de":"thu_ngay_thang","loai_cau":"thang","kieu":"chon","cau_hoi":"How many months are in a year?","noi_dung_nghe":"","goi_y_tieng_viet":"Một năm có mấy tháng?","dap_an_dung":"12","luachon_1":"10","luachon_2":"12","luachon_3":"7","luachon_4":"24"},
+    {"id":"D07","chu_de":"thu_ngay_thang","loai_cau":"thu","kieu":"danh_van","cau_hoi":"Spell the day after Thursday.","noi_dung_nghe":"Friday","goi_y_tieng_viet":"Sau thứ Năm — đánh vần","dap_an_dung":"friday","luachon_1":"","luachon_2":"","luachon_3":"","luachon_4":""},
+    {"id":"G01","chu_de":"gia_dinh_truong_lop","loai_cau":"gia_dinh","kieu":"chon","cau_hoi":"Your mother's mother is your ___.","noi_dung_nghe":"","goi_y_tieng_viet":"Mẹ của mẹ em là ...","dap_an_dung":"grandmother","luachon_1":"grandmother","luachon_2":"sister","luachon_3":"aunt","luachon_4":"mother"},
+    {"id":"G02","chu_de":"gia_dinh_truong_lop","loai_cau":"gia_dinh","kieu":"chon","cau_hoi":"Your father's father is your ___.","noi_dung_nghe":"","goi_y_tieng_viet":"Bố của bố em là ...","dap_an_dung":"grandfather","luachon_1":"uncle","luachon_2":"brother","luachon_3":"grandfather","luachon_4":"father"},
+    {"id":"G03","chu_de":"gia_dinh_truong_lop","loai_cau":"do_vat","kieu":"chon","cau_hoi":"✏️ You write with a ___.","noi_dung_nghe":"","goi_y_tieng_viet":"Em viết bằng ...","dap_an_dung":"pencil","luachon_1":"pencil","luachon_2":"book","luachon_3":"bag","luachon_4":"ruler"},
+    {"id":"G04","chu_de":"gia_dinh_truong_lop","loai_cau":"do_vat","kieu":"chon","cau_hoi":"📏 You draw a straight line with a ___.","noi_dung_nghe":"","goi_y_tieng_viet":"Kẻ đường thẳng bằng ...","dap_an_dung":"ruler","luachon_1":"eraser","luachon_2":"ruler","luachon_3":"pen","luachon_4":"desk"},
+    {"id":"G05","chu_de":"gia_dinh_truong_lop","loai_cau":"truong_lop","kieu":"chon","cau_hoi":"👩‍🏫 She teaches us. She is our ___.","noi_dung_nghe":"","goi_y_tieng_viet":"Cô ấy dạy chúng em","dap_an_dung":"teacher","luachon_1":"doctor","luachon_2":"teacher","luachon_3":"farmer","luachon_4":"student"},
+    {"id":"G06","chu_de":"gia_dinh_truong_lop","loai_cau":"do_vat","kieu":"danh_van","cau_hoi":"📖 Spell it: you read a ___.","noi_dung_nghe":"book","goi_y_tieng_viet":"Quyển sách","dap_an_dung":"book","luachon_1":"","luachon_2":"","luachon_3":"","luachon_4":""}
+  ],
+  "groups": [
+    {"ma_doi":"A","ten_doi":"Xóm A","ten_hoc_sinh":"Na","vai_tro_goi_y":"Đọc câu hỏi to cho nhóm","muc_tieu_doi":30},
+    {"ma_doi":"A","ten_doi":"Xóm A","ten_hoc_sinh":"Bin","vai_tro_goi_y":"Nhắc nhóm nghe loa","muc_tieu_doi":30},
+    {"ma_doi":"A","ten_doi":"Xóm A","ten_hoc_sinh":"Su","vai_tro_goi_y":"Cổ vũ bạn","muc_tieu_doi":30},
+    {"ma_doi":"B","ten_doi":"Xóm B","ten_hoc_sinh":"Bông","vai_tro_goi_y":"Đọc câu hỏi to cho nhóm","muc_tieu_doi":30},
+    {"ma_doi":"B","ten_doi":"Xóm B","ten_hoc_sinh":"Tí","vai_tro_goi_y":"Nhắc nhóm nghe loa","muc_tieu_doi":30},
+    {"ma_doi":"B","ten_doi":"Xóm B","ten_hoc_sinh":"Mít","vai_tro_goi_y":"Cổ vũ bạn","muc_tieu_doi":30}
+  ],
+  "situations": [
+    {"id":"look","emoji":"🧍","cau_hoi":"How does he look?","mau":"He looks ___.","vi_tinh_huong":"Bạn ấy trông thế nào?"},
+    {"id":"feel","emoji":"💭","cau_hoi":"How do you feel?","mau":"I feel ___.","vi_tinh_huong":"Em cảm thấy thế nào?"},
+    {"id":"weather","emoji":"🌦️","cau_hoi":"What's the weather like?","mau":"It's ___.","vi_tinh_huong":"Thời tiết thế nào?"},
+    {"id":"job","emoji":"🧑‍🔧","cau_hoi":"What does she do?","mau":"She is a ___.","vi_tinh_huong":"Cô ấy làm nghề gì?"},
+    {"id":"like","emoji":"🍎","cau_hoi":"What do you like to eat?","mau":"I like ___.","vi_tinh_huong":"Em thích ăn gì?"}
+  ],
+  "lexicon": [
+    {"tinh_huong":"look","en":"tired","vi":["mệt","mệt mỏi","đuối"],"emoji":"😩"},
+    {"tinh_huong":"look","en":"happy","vi":["vui","vui vẻ","hạnh phúc"],"emoji":"😀"},
+    {"tinh_huong":"look","en":"sad","vi":["buồn"],"emoji":"😢"},
+    {"tinh_huong":"look","en":"tall","vi":["cao"],"emoji":"🦒"},
+    {"tinh_huong":"look","en":"short","vi":["thấp","lùn"],"emoji":"🐧"},
+    {"tinh_huong":"look","en":"strong","vi":["khỏe","mạnh","khỏe mạnh"],"emoji":"💪"},
+    {"tinh_huong":"look","en":"sleepy","vi":["buồn ngủ","ngái ngủ"],"emoji":"🥱"},
+    {"tinh_huong":"look","en":"angry","vi":["giận","tức giận","bực"],"emoji":"😡"},
+    {"tinh_huong":"look","en":"old","vi":["già","lớn tuổi"],"emoji":"👴"},
+    {"tinh_huong":"look","en":"young","vi":["trẻ"],"emoji":"👶"},
+    {"tinh_huong":"look","en":"hungry","vi":["đói"],"emoji":"🤤"},
+    {"tinh_huong":"look","en":"cold","vi":["lạnh","rét"],"emoji":"🥶"},
+    {"tinh_huong":"look","en":"hot","vi":["nóng"],"emoji":"🥵"},
+    {"tinh_huong":"look","en":"worried","vi":["lo","lo lắng"],"emoji":"😟"},
+    {"tinh_huong":"look","en":"scared","vi":["sợ","sợ hãi"],"emoji":"😨"},
+    {"tinh_huong":"feel","en":"happy","vi":["vui","vui vẻ"],"emoji":"😀"},
+    {"tinh_huong":"feel","en":"excited","vi":["háo hức","phấn khích","hào hứng"],"emoji":"🤩"},
+    {"tinh_huong":"feel","en":"bored","vi":["chán","buồn chán"],"emoji":"😑"},
+    {"tinh_huong":"feel","en":"tired","vi":["mệt","mệt mỏi"],"emoji":"😩"},
+    {"tinh_huong":"feel","en":"hungry","vi":["đói"],"emoji":"🤤"},
+    {"tinh_huong":"feel","en":"thirsty","vi":["khát","khát nước"],"emoji":"🥤"},
+    {"tinh_huong":"feel","en":"full","vi":["no"],"emoji":"😋"},
+    {"tinh_huong":"feel","en":"proud","vi":["tự hào"],"emoji":"🥹"},
+    {"tinh_huong":"feel","en":"nervous","vi":["hồi hộp","run"],"emoji":"😬"},
+    {"tinh_huong":"feel","en":"sick","vi":["ốm","bệnh"],"emoji":"🤒"},
+    {"tinh_huong":"weather","en":"sunny","vi":["nắng","trời nắng"],"emoji":"☀️"},
+    {"tinh_huong":"weather","en":"rainy","vi":["mưa","trời mưa"],"emoji":"🌧️"},
+    {"tinh_huong":"weather","en":"windy","vi":["gió","có gió"],"emoji":"🌬️"},
+    {"tinh_huong":"weather","en":"cloudy","vi":["nhiều mây","mây","âm u"],"emoji":"☁️"},
+    {"tinh_huong":"weather","en":"hot","vi":["nóng"],"emoji":"🔥"},
+    {"tinh_huong":"weather","en":"cold","vi":["lạnh","rét"],"emoji":"❄️"},
+    {"tinh_huong":"weather","en":"cool","vi":["mát","mát mẻ"],"emoji":"🍃"},
+    {"tinh_huong":"job","en":"teacher","vi":["giáo viên","cô giáo","thầy giáo"],"emoji":"👩‍🏫"},
+    {"tinh_huong":"job","en":"doctor","vi":["bác sĩ"],"emoji":"🧑‍⚕️"},
+    {"tinh_huong":"job","en":"nurse","vi":["y tá"],"emoji":"👩‍⚕️"},
+    {"tinh_huong":"job","en":"farmer","vi":["nông dân"],"emoji":"👩‍🌾"},
+    {"tinh_huong":"job","en":"driver","vi":["tài xế","lái xe"],"emoji":"🚗"},
+    {"tinh_huong":"job","en":"cook","vi":["đầu bếp","nấu ăn"],"emoji":"🧑‍🍳"},
+    {"tinh_huong":"job","en":"police officer","vi":["công an","cảnh sát"],"emoji":"👮"},
+    {"tinh_huong":"job","en":"singer","vi":["ca sĩ"],"emoji":"🎤"},
+    {"tinh_huong":"job","en":"worker","vi":["công nhân"],"emoji":"👷"},
+    {"tinh_huong":"like","en":"rice","vi":["cơm","gạo"],"emoji":"🍚"},
+    {"tinh_huong":"like","en":"noodles","vi":["mì","bún","phở"],"emoji":"🍜"},
+    {"tinh_huong":"like","en":"bread","vi":["bánh mì"],"emoji":"🍞"},
+    {"tinh_huong":"like","en":"chicken","vi":["gà","thịt gà"],"emoji":"🍗"},
+    {"tinh_huong":"like","en":"fish","vi":["cá"],"emoji":"🐟"},
+    {"tinh_huong":"like","en":"bananas","vi":["chuối"],"emoji":"🍌"},
+    {"tinh_huong":"like","en":"apples","vi":["táo"],"emoji":"🍎"},
+    {"tinh_huong":"like","en":"milk","vi":["sữa"],"emoji":"🥛"},
+    {"tinh_huong":"like","en":"ice cream","vi":["kem"],"emoji":"🍦"},
+    {"tinh_huong":"like","en":"vegetables","vi":["rau","rau củ"],"emoji":"🥦"},
+    {"tinh_huong":"like","en":"eggs","vi":["trứng"],"emoji":"🥚"}
+  ]
+};
+const NHIP_DONG_BO_GIAY = 15;   // bao lâu hỏi máy chủ một lần (không phải đồng hồ cho trẻ)
+
+/* ───────────── Tiện ích nhỏ ───────────── */
+const qs = new URLSearchParams(location.search);
+const $app = document.getElementById("app");
+function el(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v === false || v === null || v === undefined) continue;
+    if (k === "class") e.className = v;
+    else if (k === "style") e.style.cssText = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of kids.flat(9)) if (c !== null && c !== undefined && c !== false) e.append(c.nodeType ? c : String(c));
+  return e;
+}
+/** Thay nội dung một vùng; bỏ qua các phần trống (null/false) và tự trải mảng */
+function put(node, ...kids) { node.replaceChildren(...kids.flat(9).filter(k => k !== null && k !== undefined && k !== false)); }
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("sc_" + k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("sc_" + k, JSON.stringify(v)); } catch {} },
+};
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const boDau = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase().trim();
+const chuan = s => String(s || "").toLowerCase().replace(/\s+/g, " ").trim();
+const maMoi = () => (crypto.randomUUID ? crypto.randomUUID() : (Date.now().toString(36) + Math.random().toString(36).slice(2))).slice(0, 36);
+function toast(text) {
+  document.querySelectorAll(".toast").forEach(t => t.remove());
+  const t = el("div", { class: "toast", role: "status" }, text);
+  document.body.append(t); setTimeout(() => t.remove(), 2600);
+}
+function confetti() {
+  const box = el("div", { class: "confetti", "aria-hidden": "true" });
+  const colors = ["#f4b63f", "#2f9e7f", "#3d7fd6", "#e8735a", "#8d6bd6"];
+  for (let i = 0; i < 36; i++) box.append(el("i", { style: `left:${Math.random() * 100}%;background:${pick(colors)};animation-delay:${Math.random() * .4}s` }));
+  document.body.append(box); setTimeout(() => box.remove(), 2200);
+}
+
+/* Đọc tiếng Anh bằng giọng có sẵn của máy (không cần mạng) */
+let voices = [];
+function loadVoices() { try { voices = speechSynthesis.getVoices().filter(v => /^en(-|_)/i.test(v.lang)); } catch {} }
+if ("speechSynthesis" in window) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+function speak(text) {
+  if (!("speechSynthesis" in window) || !text) { toast("Máy này chưa đọc được tiếng — em nhờ thầy đọc nhé"); return; }
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(String(text).replace(/[_]{2,}/g, "blank"));
+    u.lang = "en-US"; u.rate = 0.82;
+    const v = voices.find(v => /en-US/i.test(v.lang)) || voices[0]; if (v) u.voice = v;
+    speechSynthesis.speak(u);
+  } catch { toast("Máy này chưa đọc được tiếng"); }
+}
+
+/* ───────────── Kết nối Google Apps Script ───────────── */
+const API = (API_URL || store.get("api_override", "") || "").trim();
+async function apiGet(params) {
+  const url = API + (API.includes("?") ? "&" : "?") + new URLSearchParams(params).toString();
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 15000);
+  try {
+    const r = await fetch(url, { signal: ctl.signal, cache: "no-store" });
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.loi || "Lỗi máy chủ");
+    return d;
+  } finally { clearTimeout(t); }
+}
+async function apiPost(body) {
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 20000);
+  try {
+    // text/plain để trình duyệt không gửi yêu cầu "preflight" (Apps Script không hỗ trợ CORS preflight)
+    const r = await fetch(API, { method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "text/plain;charset=utf-8" }, signal: ctl.signal });
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.loi || "Lỗi máy chủ");
+    return d;
+  } finally { clearTimeout(t); }
+}
+
+/* ───────────── Trạng thái học sinh ───────────── */
+const HS = (qs.get("hs") || "").trim();
+const S = {
+  view: "play", topic: "tat_ca", online: false, syncing: false, lastOk: 0,
+  me: store.get("me_" + HS, null),
+  questions: DATA.questions, teams: null, totals: {}, myServer: 0,
+  classCards: [], myCards: store.get("cards_" + (HS || "solo"), []), help: [],
+  queue: store.get("queue_" + (HS || "solo"), []),
+  solo: store.get("solo", { totals: {}, mine: 0 }),
+  helpSent: store.get("helpsent_" + (HS || "solo"), {}),
+};
+const cache = store.get("cache_" + HS, null);
+if (cache) Object.assign(S, { questions: cache.cau_hoi?.length ? cache.cau_hoi : S.questions, teams: cache.doi, totals: cache.tong_theo_doi || {}, myServer: cache.cua_em || 0, classCards: cache.the_lop || [] });
+const connected = () => Boolean(API && HS);
+
+function teamsList() {
+  if (S.teams && S.teams.length) return S.teams;
+  const m = {};
+  DATA.groups.forEach(g => { m[g.ma_doi] ??= { ma_doi: g.ma_doi, ten_doi: g.ten_doi, muc_tieu: Number(g.muc_tieu_doi) || 30, thanh_vien: [] }; m[g.ma_doi].thanh_vien.push(g.ten_hoc_sinh); });
+  return Object.values(m);
+}
+function pendingCount(loai, maDoi) { return S.queue.filter(b => b.loai_ban_ghi === loai && (!maDoi || maDoi === S.me?.ma_doi)).length; }
+function teamTotal(maDoi) {
+  if (!connected()) return (S.solo.totals[maDoi] || 0);
+  return (Number(S.totals[maDoi]) || 0) + (maDoi === S.me?.ma_doi ? pendingCount("cuu_con_tin") : 0);
+}
+function myTotal() { return connected() ? S.myServer + pendingCount("cuu_con_tin") : S.solo.mine; }
+
+/* Hàng đợi ghi: lưu trên máy trước, gửi lên khi có mạng (đồng bộ bù) */
+function record(loai, fields) {
+  const b = Object.assign({ ma_ban_ghi: maMoi(), loai_ban_ghi: loai, thoi_gian: new Date().toISOString() }, fields);
+  if (!connected()) {
+    if (loai === "cuu_con_tin" && S.me) { S.solo.totals[S.me.ma_doi] = (S.solo.totals[S.me.ma_doi] || 0) + 1; S.solo.mine++; store.set("solo", S.solo); }
+    return b;
+  }
+  S.queue.push(b); store.set("queue_" + HS, S.queue);
+  flush();
+  return b;
+}
+let flushing = false;
+async function flush() {
+  if (!connected() || flushing || !S.queue.length) return;
+  flushing = true; renderStatus();
+  const batch = S.queue.slice(0, 40);
+  try {
+    await apiPost({ hanh_dong: "ghi", hs: HS, ban_ghi: batch });
+    const sent = new Set(batch.map(b => b.ma_ban_ghi));
+    S.queue = S.queue.filter(b => !sent.has(b.ma_ban_ghi)); store.set("queue_" + HS, S.queue);
+    // Đã gửi: cộng tạm vào số của máy chủ cho tới lần tải kế tiếp (tránh thanh tiến độ bị tụt)
+    const cuu = batch.filter(b => b.loai_ban_ghi === "cuu_con_tin").length;
+    if (cuu && S.me) { S.totals[S.me.ma_doi] = (Number(S.totals[S.me.ma_doi]) || 0) + cuu; S.myServer += cuu; }
+    S.online = true; S.lastOk = Date.now();
+    flushing = false;
+    if (S.queue.length) return flush();
+    poll();
+  } catch {
+    S.online = false; flushing = false;
+  }
+  renderStatus(); renderTop();
+}
+let pollTimer = null, polling = false;
+async function poll() {
+  if (!connected() || polling) return;
+  polling = true;
+  try {
+    const d = await apiGet({ hs: HS });
+    if (!d.me) { S.badLink = true; }
+    else {
+      S.badLink = false;
+      S.me = d.me; store.set("me_" + HS, d.me);
+      if (d.cau_hoi && d.cau_hoi.length) S.questions = d.cau_hoi;
+      S.teams = d.doi; S.totals = d.tong_theo_doi || {}; S.myServer = d.cua_em || 0;
+      S.classCards = d.the_lop || [];
+      // Giữ lời nhờ vừa gửi (còn trong hàng đợi hoặc mới gửi < 60 giây) nếu máy chủ chưa kịp trả về
+      const fromServer = new Set((d.loi_nho || []).map(h => h.ma_ban_ghi));
+      const keep = S.help.filter(h => h.cua_em && !fromServer.has(h.ma_ban_ghi) && (S.queue.some(b => b.ma_ban_ghi === h.ma_ban_ghi) || Date.now() - (h.taoLuc || 0) < 60000) && P.cur?.helpId === h.ma_ban_ghi);
+      S.help = (d.loi_nho || []).concat(keep);
+      mergeMyCards(d.the_cua_em || []);
+      store.set("cache_" + HS, d);
+    }
+    S.online = true; S.lastOk = Date.now();
+  } catch { S.online = false; }
+  polling = false;
+  if (S.queue.length && S.online) flush();
+  onData();
+}
+function mergeMyCards(serverCards) {
+  const byId = new Map(S.myCards.map(c => [c.ma_ban_ghi, c]));
+  serverCards.forEach(c => byId.set(c.ma_ban_ghi, Object.assign(byId.get(c.ma_ban_ghi) || {}, c)));
+  S.myCards = [...byId.values()]; store.set("cards_" + (HS || "solo"), S.myCards);
+}
+function startPolling() {
+  if (!connected()) return;
+  poll();
+  clearInterval(pollTimer);
+  pollTimer = setInterval(() => { if (document.visibilityState === "visible") { flush(); poll(); } }, NHIP_DONG_BO_GIAY * 1000);
+  addEventListener("online", () => { flush(); poll(); });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") poll(); });
+}
+
+/* ───────────── Khung màn hình học sinh ───────────── */
+let $top, $main, $nav;
+function shell() {
+  put($app, 
+    $top = el("header", { class: "top" }),
+    $main = el("main", { class: "wrap" }),
+    $nav = el("nav", { class: "nav", "aria-label": "Chuyển mục" })
+  );
+  renderTop(); renderNav(); renderView();
+}
+function renderStatus() {
+  const p = document.getElementById("sync");
+  if (!p) return;
+  if (!API) { p.className = "pill solo"; p.textContent = "Tự học (chưa nối lớp)"; return; }
+  if (!HS) { p.className = "pill solo"; p.textContent = "Chưa có link riêng"; return; }
+  const n = S.queue.length;
+  if (n) { p.className = "pill wait"; p.textContent = S.online ? `Đang gửi ${n}…` : `Chờ mạng · ${n} chưa gửi`; }
+  else if (!S.online && !S.lastOk) { p.className = "pill wait"; p.textContent = "Đang nối lớp…"; }
+  else if (!S.online) { p.className = "pill wait"; p.textContent = "Mạng chậm — vẫn chơi bình thường"; }
+  else { p.className = "pill"; p.textContent = "● Đã nối lớp"; }
+}
+function renderTop() {
+  if (!$top) return;
+  const teams = teamsList();
+  put($top, el("div", { class: "top-in" },
+    el("div", { class: "hello" },
+      el("div", null, S.me ? ["Chào ", el("b", null, S.me.ten), " · em đã cứu ", el("b", { id: "my-count" }, myTotal())] : "Sân chơi tiếng Anh"),
+      el("span", { id: "sync", class: "pill" })),
+    el("div", { class: "teams" }, teams.slice(0, 2).map(t => {
+      const n = teamTotal(t.ma_doi), goal = t.muc_tieu || 30, pct = Math.min(100, Math.round(n / goal * 100));
+      return el("div", { class: "team" + (S.me && S.me.ma_doi === t.ma_doi ? " mine" : ""), "data-team": t.ma_doi },
+        el("div", { class: "team-h" }, el("div", { title: S.me && S.me.ma_doi === t.ma_doi ? "Nhóm của em" : false }, S.me && S.me.ma_doi === t.ma_doi ? "⭐ " : "", t.ten_doi), el("span", null, `🐰 ${n}/${goal}`)),
+        el("div", { class: "bar", role: "progressbar", "aria-valuenow": n, "aria-valuemax": goal, "aria-label": `${t.ten_doi} đã cứu ${n} trên ${goal}` }, el("i", { style: `width:${pct}%` })),
+        n >= goal ? el("div", { class: "goal" }, n > goal ? `🏁 Về đích! +${n - goal} thêm` : "🏁 Về đích rồi!") : null);
+    }))
+  ));
+  renderStatus();
+}
+function renderNav() {
+  const helpN = S.help.filter(h => !h.cua_em && !S.helpSent[h.ma_ban_ghi]).length;
+  const items = [["play", "🗝️", "Giải cứu"], ["cards", "🃏", "Thẻ từ"], ["team", "🤝", "Nhóm mình"]];
+  put($nav, el("div", { class: "nav-in" }, items.map(([k, ic, label]) =>
+    el("button", { class: S.view === k ? "on" : "", onclick: () => { S.view = k; renderNav(); renderView(); scrollTo(0, 0); }, "aria-current": S.view === k ? "page" : false },
+      el("span", { class: "ic", "aria-hidden": "true" }, ic), label,
+      k === "team" && helpN ? el("span", { class: "badge", "aria-label": `${helpN} bạn cần tiếp sức` }, helpN) : null))));
+}
+function renderView() {
+  S.placeholder = false;
+  if (S.badLink) { put($main, el("div", { class: "card" }, el("h2", null, "Link này chưa đúng"), el("p", { class: "sub" }, "Em nhờ thầy gửi lại link riêng của em nhé. Trong lúc chờ, em vẫn có thể chơi ở chế độ tự học."))); return; }
+  if (!S.me) { renderPickProfile(); S.placeholder = true; return; }
+  if (S.view === "play") renderPlay();
+  else if (S.view === "cards") renderCards();
+  else renderTeam();
+}
+function onData() {
+  renderTop(); renderNav();
+  // Màn "đang mở"/"link sai" chỉ là tạm: có dữ liệu rồi thì vẽ lại toàn bộ
+  if (S.badLink || S.placeholder || S.wasBad) { S.wasBad = S.badLink; renderView(); return; }
+  if (S.view === "team") renderTeam();
+  if (S.view === "play") updateHelpBox();
+  if (S.view === "cards") renderDeck();
+}
+
+/* Chế độ tự học: em chọn nhóm và tên trên máy của mình (không gửi đi đâu) */
+function renderPickProfile() {
+  if (connected() && !S.lastOk) { put($main, el("div", { class: "card" }, el("h2", null, "Đang mở sân chơi…"), el("p", { class: "sub" }, "Nếu mạng chậm, chờ một chút nhé."))); return; }
+  const teams = teamsList();
+  let chosen = teams[0]?.ma_doi;
+  const name = el("input", { class: "field", placeholder: "Tên gọi của em (vd: Na)", maxlength: 20, "aria-label": "Tên gọi của em" });
+  const teamBtns = el("div", { class: "row" });
+  const drawTeams = () => put(teamBtns, ...teams.map(t => el("button", { class: "btn " + (t.ma_doi === chosen ? "" : "alt"), onclick: () => { chosen = t.ma_doi; drawTeams(); } }, t.ten_doi)));
+  drawTeams();
+  put($main, 
+    el("h1", null, "Chào em! 👋"),
+    el("p", { class: "sub" }, connected() ? "Sân chơi chưa mở được — em chơi tự học trước nhé." : "Đây là chế độ tự học. Em chọn nhóm và gõ tên gọi nhé."),
+    el("div", { class: "card" }, el("h2", null, "Em ở nhóm nào?"), teamBtns, name,
+      el("div", { class: "row" }, el("button", { class: "btn sun", onclick: () => {
+        const t = teams.find(x => x.ma_doi === chosen);
+        S.me = { ten: name.value.trim().slice(0, 20) || "Bạn nhỏ", ma_doi: t.ma_doi, ten_doi: t.ten_doi, vai_tro: "" };
+        store.set("me_" + HS, S.me); shell();
+      } }, "Vào chơi 🗝️"))));
+}
+
+/* ───────────── 1. GIẢI CỨU CON TIN ───────────── */
+const ANIMALS = [["🐰", "Thỏ"], ["🐱", "Mèo"], ["🐶", "Cún"], ["🐼", "Gấu trúc"], ["🐨", "Koala"], ["🐥", "Gà con"], ["🐸", "Ếch"], ["🦊", "Cáo"], ["🐹", "Chuột hamster"], ["🐻", "Gấu"], ["🐧", "Chim cánh cụt"], ["🦔", "Nhím"]];
+const TOPICS = [["tat_ca", "Tất cả"], ["thoi_gian", "🕒 Giờ giấc"], ["so_spelling", "🔢 Số & đánh vần"], ["cam_xuc_ngoai_hinh", "😀 Cảm xúc"], ["thu_ngay_thang", "📅 Thứ, tháng"], ["gia_dinh_truong_lop", "🏫 Gia đình, lớp"]];
+const P = { order: [], idx: 0, later: [], cur: null };
+function questionPool() {
+  const all = S.questions.filter(q => q.cau_hoi && q.dap_an_dung);
+  const pool = S.topic === "tat_ca" ? all : all.filter(q => q.chu_de === S.topic);
+  return pool.length ? pool : all;
+}
+function nextQuestion() {
+  const pool = questionPool();
+  if (P.later.length && Math.random() < .35) { const id = P.later.shift(); const q = pool.find(x => x.id === id); if (q) return startQuestion(q); }
+  if (P.idx >= P.order.length) { P.order = shuffle(pool.map(q => q.id)); P.idx = 0; }
+  const q = pool.find(x => x.id === P.order[P.idx++]) || pick(pool);
+  startQuestion(q);
+}
+function startQuestion(q) {
+  const opts = [q.luachon_1, q.luachon_2, q.luachon_3, q.luachon_4].map(x => String(x || "").trim()).filter(Boolean);
+  const kieu = q.kieu === "danh_van" || (!opts.length) ? "danh_van" : "chon";
+  const ans = chuan(q.dap_an_dung);
+  let tiles = [];
+  if (kieu === "danh_van") {
+    const letters = ans.replace(/[^a-z' ]/g, "").split("");
+    const extra = shuffle("abcdefghiklmnoprstuvwy".split("").filter(c => !letters.includes(c))).slice(0, Math.min(4, Math.max(2, Math.ceil(letters.length / 3))));
+    tiles = shuffle(letters.concat(extra)).map((c, i) => ({ c, i, used: false }));
+  }
+  P.cur = { q, kieu, ans, opts: shuffle(opts), wrong: new Set(), tries: 0, typed: [], tiles, showVi: false, helpId: null, state: "ask", animal: pick(ANIMALS), feedback: null };
+  renderPlay();
+}
+function renderPlay() {
+  if (!P.cur) return nextQuestion();
+  const c = P.cur, q = c.q;
+  const topicChips = el("div", { class: "chips", role: "tablist", "aria-label": "Chủ đề" }, TOPICS.map(([k, label]) =>
+    el("button", { class: "chip" + (S.topic === k ? " on" : ""), role: "tab", "aria-selected": S.topic === k, onclick: () => { S.topic = k; P.order = []; P.idx = 0; P.later = []; nextQuestion(); } }, label)));
+  const listenText = q.noi_dung_nghe || q.cau_hoi.replace(/^[^\w]+/u, "");
+  const card = el("section", { class: "card", "aria-live": "polite" },
+    el("div", { class: "scene" },
+      el("div", { class: "cage" + (c.state === "won" ? " free" : ""), "aria-hidden": "true" }, c.animal[0]),
+      el("div", null,
+        el("div", { class: "qno" }, c.state === "won" ? `Bạn ${c.animal[1]} đã được cứu!` : `Bạn ${c.animal[1]} đang chờ em giải cứu`),
+        el("p", { class: "qtext", id: "qtext" }, q.cau_hoi))),
+    el("div", { class: "tools" },
+      el("button", { class: "tool listen", onclick: () => speak(listenText), "aria-label": "Nghe câu hỏi" }, "🔊 Nghe"),
+      q.goi_y_tieng_viet ? el("button", { class: "tool", onclick: () => { c.showVi = !c.showVi; renderPlay(); }, "aria-expanded": c.showVi }, c.showVi ? "Ẩn gợi ý" : "💡 Gợi ý tiếng Việt") : null,
+      c.state !== "won" ? el("button", { class: "tool", onclick: askTeam }, "🤝 Nhờ nhóm") : null),
+    c.showVi && q.goi_y_tieng_viet ? el("div", { class: "vi" }, q.goi_y_tieng_viet) : null,
+    c.kieu === "chon" ? renderChoices(c) : renderSpelling(c),
+    renderFeedback(c),
+    el("div", { id: "help-box" }));
+  put($main, el("h1", null, "Giải cứu con tin 🗝️"), el("p", { class: "sub" }, "Trả lời đúng là mở được lồng. Sai thì em tự chọn: thử lại hoặc nhờ nhóm."), topicChips, card,
+    S.me?.vai_tro ? el("p", { class: "note" }, "Vai trò gợi ý của em trong nhóm: " + S.me.vai_tro) : null);
+  updateHelpBox();
+  // Sau khi trả lời: đưa khung phản hồi (thử lại / nhờ nhóm / cứu tiếp) vào giữa màn hình
+  if (c.state === "wrong" || c.state === "won") requestAnimationFrame(() => document.querySelector(".feedback")?.scrollIntoView({ block: "center", behavior: "smooth" }));
+}
+function renderChoices(c) {
+  return el("div", { class: "choices" }, c.opts.map(o => {
+    const isOk = c.state === "won" && chuan(o) === c.ans;
+    return el("button", { class: "choice" + (c.wrong.has(o) ? " off" : "") + (isOk ? " ok" : ""), disabled: c.state !== "ask",
+      onclick: () => answer(chuan(o) === c.ans, o) }, o);
+  }));
+}
+function renderSpelling(c) {
+  const letters = c.ans.split("");
+  const slots = el("div", { class: "slots", "aria-label": "Chữ em đã chọn" }, letters.map((ch, i) => {
+    if (ch === " ") return el("div", { style: "width:14px" });
+    const t = c.typed[i];
+    let cls = "slot";
+    if (c.state === "check" || c.state === "wrong" || c.state === "won") cls += t ? (t === ch ? " good" : " bad") : "";
+    else if (i === c.typed.length) cls += " next";
+    return el("div", { class: cls }, t || "");
+  }));
+  const done = c.state === "won";
+  return el("div", null, slots,
+    done ? null : el("div", { class: "tiles" }, c.tiles.map(t => el("button", { class: "tile" + (t.used ? " used" : ""), "aria-label": "chữ " + t.c,
+      onclick: () => { if (c.state !== "ask") return; while (c.ans[c.typed.length] === " ") c.typed.push(" "); if (c.typed.length >= c.ans.length) return; t.used = true; c.typed.push(t.c); t.ref = c.typed.length - 1; renderPlay(); } }, t.c))),
+    done ? null : el("div", { class: "row" },
+      el("button", { class: "btn alt", disabled: c.state !== "ask" || !c.typed.length, onclick: () => { const last = c.typed.pop(); const tile = [...c.tiles].reverse().find(x => x.used && x.c === last && x.ref === c.typed.length); if (tile) tile.used = false; else { const any = c.tiles.find(x => x.used && x.c === last); if (any) any.used = false; } while (c.typed[c.typed.length - 1] === " ") c.typed.pop(); renderPlay(); } }, "⌫ Xoá chữ"),
+      el("button", { class: "btn", disabled: c.state !== "ask" || c.typed.filter(x => x !== " ").length < c.ans.replace(/ /g, "").length, onclick: () => { c.state = "check"; answer(c.typed.join("") === c.ans); } }, "Mở lồng ✓")));
+}
+function renderFeedback(c) {
+  if (c.state === "won") {
+    return el("div", null, el("div", { class: "feedback win" }, c.feedback),
+      el("div", { class: "row" }, el("button", { class: "btn sun", onclick: nextQuestion, autofocus: true }, "Cứu bạn tiếp theo ➜")));
+  }
+  if (c.state === "wrong") {
+    return el("div", { class: "feedback try" },
+      el("div", null, pick(["Ồ, chưa phải rồi. Em muốn làm gì tiếp?", "Gần đúng rồi! Em chọn cách tiếp nhé:", "Chưa mở được lồng. Em thử cách nào?"])),
+      c.kieu === "danh_van" ? el("div", { class: "note" }, "Ô xanh là chữ em đã đúng. Ô đỏ là chỗ cần sửa.") : null,
+      el("div", { class: "row" },
+        el("button", { class: "btn", onclick: retry }, "🔁 Thử lại"),
+        el("button", { class: "btn help", onclick: askTeam }, "🤝 Nhờ nhóm")),
+      !c.showVi && c.q.goi_y_tieng_viet ? el("button", { class: "tool", style: "margin-top:10px", onclick: () => { c.showVi = true; renderPlay(); } }, "💡 Xem gợi ý tiếng Việt") : null);
+  }
+  return null;
+}
+function answer(ok, chosen) {
+  const c = P.cur;
+  if (ok) return win();
+  c.tries++;
+  if (c.kieu === "chon" && chosen) c.wrong.add(chosen);
+  c.state = "wrong";
+  if (!P.later.includes(c.q.id)) P.later.push(c.q.id);   // câu này quay lại sau để luyện thêm
+  renderPlay();
+}
+function retry() {
+  const c = P.cur;
+  if (c.kieu === "danh_van") {
+    // Giữ lại phần đầu đã đúng, trả các chữ sai về khay để em tự sửa
+    let keep = 0; while (keep < c.typed.length && c.typed[keep] === c.ans[keep]) keep++;
+    c.typed = c.typed.slice(0, keep);
+    c.tiles.forEach(t => { if (t.used && (t.ref === undefined || t.ref >= keep)) { t.used = false; t.ref = undefined; } });
+  }
+  c.state = "ask"; renderPlay();
+}
+function win() {
+  const c = P.cur;
+  c.state = "won";
+  const helpers = c.helpId ? [...new Set((S.help.find(h => h.ma_ban_ghi === c.helpId)?.tiep_suc || []).map(t => t.ten_hoc_sinh))] : [];
+  const name = S.me?.ten || "em";
+  if (helpers.length) c.feedback = `🎉 Cả nhóm cùng cứu được bạn ${c.animal[1]}! Cảm ơn ${helpers.join(", ")} đã tiếp sức.`;
+  else if (c.tries > 0) c.feedback = pick([`🎉 Em đã tự sửa và cứu được bạn ${c.animal[1]}!`, `🌟 Tự sửa lỗi — giỏi lắm ${name}! Bạn ${c.animal[1]} được tự do rồi.`]);
+  else c.feedback = pick([`🎉 Tuyệt! Em cứu được bạn ${c.animal[1]}!`, `🌟 Chính xác! Bạn ${c.animal[1]} cảm ơn ${name}!`, `✨ Lồng mở rồi! ${name} giỏi quá!`]);
+  record("cuu_con_tin", { ma_cau_hoi: c.q.id, ghi_chu: helpers.length ? "Tiếp sức: " + helpers.join(", ") : (c.tries ? "Tự sửa sau " + c.tries + " lần" : "") });
+  if (c.helpId) record("xong_nho", { lien_ket: c.helpId });
+  speak(chuan(c.q.dap_an_dung));
+  confetti();
+  const t = teamsList().find(x => x.ma_doi === S.me?.ma_doi);
+  renderTop(); renderPlay();
+  if (t && teamTotal(t.ma_doi) === (t.muc_tieu || 30)) setTimeout(() => { confetti(); toast(`🏁 ${t.ten_doi} đã về đích! Cả nhóm giỏi quá!`); }, 600);
+}
+function askTeam() {
+  const c = P.cur;
+  if (c.helpId) { toast("Em đã nhờ nhóm rồi — tiếp sức sẽ hiện ngay dưới câu hỏi 💌"); return; }
+  if (!connected()) {
+    c.helpLocal = true; renderPlay();
+    return;
+  }
+  const b = record("nho_nhom", { ma_cau_hoi: c.q.id, ghi_chu: c.q.cau_hoi });
+  c.helpId = b.ma_ban_ghi;
+  S.help.push({ ma_ban_ghi: b.ma_ban_ghi, ten_hoc_sinh: S.me.ten, ma_cau_hoi: c.q.id, cua_em: true, tiep_suc: [], taoLuc: Date.now() });
+  if (c.state === "wrong") c.state = "ask";
+  renderPlay();
+}
+function updateHelpBox() {
+  const box = document.getElementById("help-box");
+  if (!box || !P.cur) return;
+  const c = P.cur;
+  if (c.helpLocal && !c.helpId) {
+    put(box, el("div", { class: "help-box" }, el("b", null, "🙋 Giơ tay trên Zoom nhé!"),
+      el("div", { class: "note" }, "Máy em đang ở chế độ tự học nên chưa gửi được tới nhóm. Em có thể bấm 🔊 nghe lại hoặc xem gợi ý tiếng Việt.")));
+    return;
+  }
+  if (!c.helpId) { put(box, ); return; }
+  const h = S.help.find(x => x.ma_ban_ghi === c.helpId);
+  const msgs = h?.tiep_suc || [];
+  const queued = S.queue.some(b => b.ma_ban_ghi === c.helpId);
+  put(box, el("div", { class: "help-box" },
+    el("b", null, msgs.length ? "💌 Đồng đội tiếp sức:" : queued ? "⏳ Lời nhờ sẽ được gửi khi có mạng" : `🤝 Đã nhờ ${S.me?.ten_doi || "nhóm"} — chờ bạn tiếp sức nhé`),
+    msgs.map(m => el("div", { class: "msg" }, `${m.ten_hoc_sinh}: ${m.ghi_chu}`)),
+    msgs.length ? el("div", { class: "note" }, "Gợi ý của bạn để em tham khảo — em tự quyết định đáp án nhé.") : el("div", { class: "note" }, "Trong lúc chờ, em vẫn trả lời được bất cứ lúc nào, hoặc giơ tay trên Zoom 🙋")));
+}
+
+/* ───────────── 2. THẺ TỪ MỚI (có kiểm soát) ───────────── */
+const C = { sit: DATA.situations[0].id, text: "", showAll: false };
+function sentenceFor(sit, en) { return sit.mau.replace("___", en); }
+function cardKey(sitId, en) { return sitId + "|" + en; }
+function renderCards() {
+  const sit = DATA.situations.find(s => s.id === C.sit);
+  const input = el("input", { class: "field", id: "vi-input", placeholder: "Gõ nghĩa tiếng Việt, vd: mệt, vui, cao…", value: C.text, autocomplete: "off", "aria-label": "Nghĩa tiếng Việt em muốn nói",
+    oninput: e => { C.text = e.target.value; renderSuggestions(); } });
+  put($main, 
+    el("h1", null, "Thẻ từ của em 🃏"),
+    el("p", { class: "sub" }, "Chọn tình huống, gõ điều em muốn nói bằng tiếng Việt, rồi chọn từ tiếng Anh đúng để nạp thẻ."),
+    el("div", { class: "card" },
+      el("h2", null, "1. Tình huống"),
+      el("div", { class: "sits" }, DATA.situations.map(s => el("button", { class: "sit" + (s.id === C.sit ? " on" : ""), onclick: () => { C.sit = s.id; C.showAll = false; renderCards(); }, "aria-pressed": s.id === C.sit },
+        el("span", { class: "e", "aria-hidden": "true" }, s.emoji), el("b", null, s.cau_hoi), el("span", null, s.vi_tinh_huong)))),
+      el("h2", { style: "margin-top:16px" }, "2. Em muốn nói gì?"),
+      el("p", { class: "sub" }, el("button", { class: "tool listen", onclick: () => speak(sit.cau_hoi) }, "🔊 " + sit.cau_hoi), " → ", el("b", null, sit.mau)),
+      input,
+      el("div", { id: "sugg" })),
+    el("div", { class: "card" }, el("h2", null, "Kho thẻ của em"), el("div", { id: "deck" })));
+  renderSuggestions(); renderDeck();
+}
+function renderSuggestions() {
+  const box = document.getElementById("sugg");
+  if (!box) return;
+  const sit = DATA.situations.find(s => s.id === C.sit);
+  const words = DATA.lexicon.filter(w => w.tinh_huong === C.sit);
+  const t = boDau(C.text);
+  const matches = t ? words.filter(w => w.vi.some(v => boDau(v).includes(t) || (t.length >= 2 && t.includes(boDau(v))))) : [];
+  const shown = C.showAll ? words : matches;
+  const have = new Set(S.myCards.map(c => cardKey(c.tinh_huong_id || "", c.tu_tieng_anh)));
+  const list = shown.map(w => {
+    const k = cardKey(C.sit, w.en), owned = have.has(k);
+    const viMatch = w.vi.find(v => t && boDau(v).includes(t)) || w.vi[0];
+    return el("div", { class: "sugg" },
+      el("span", { class: "e", "aria-hidden": "true" }, w.emoji),
+      el("div", { class: "t" }, el("div", { class: "en" }, w.en), el("div", { class: "ex" }, `${sentenceFor(sit, w.en)} — ${w.vi.join(", ")}`)),
+      el("button", { class: "mini", onclick: () => speak(sentenceFor(sit, w.en)), "aria-label": "Nghe " + w.en }, "🔊"),
+      el("button", { class: "mini " + (owned ? "done" : "add"), disabled: owned, onclick: () => addCard(sit, w, viMatch) }, owned ? "Đã có" : "Nạp thẻ"));
+  });
+  put(box, 
+    t && !matches.length && !C.showAll ? el("div", { class: "vi" }, "Kho gợi ý chưa có từ này cho tình huống này. Em thử cách nói khác, xem tất cả từ bên dưới, hoặc hỏi thầy nhé.") : null,
+    !t && !C.showAll ? el("p", { class: "note" }, "Gõ vài chữ tiếng Việt để thấy từ tiếng Anh phù hợp.") : null,
+    ...list,
+    el("button", { class: "tool", style: "margin-top:10px", onclick: () => { C.showAll = !C.showAll; renderSuggestions(); } }, C.showAll ? "Chỉ hiện từ khớp" : "Xem tất cả từ của tình huống này"));
+}
+function addCard(sit, w, viMatch) {
+  const b = record("tu_moi_lop", { tu_tieng_anh: w.en, nghia_tieng_viet: viMatch, tinh_huong_mau: `${sit.cau_hoi} — ${sentenceFor(sit, w.en)}` });
+  S.myCards.push({ ma_ban_ghi: b.ma_ban_ghi, tu_tieng_anh: w.en, nghia_tieng_viet: viMatch, tinh_huong_mau: `${sit.cau_hoi} — ${sentenceFor(sit, w.en)}`, tinh_huong_id: sit.id,
+    trang_thai: connected() ? "cho_duyet" : "rieng", thoi_gian: b.thoi_gian });
+  store.set("cards_" + (HS || "solo"), S.myCards);
+  speak(sentenceFor(sit, w.en));
+  toast(connected() ? `Đã nạp "${w.en}" vào kho của em — chờ thầy duyệt để cả lớp dùng 🃏` : `Đã nạp "${w.en}" vào kho của em 🃏`);
+  renderSuggestions(); renderDeck();
+}
+function renderDeck() {
+  const box = document.getElementById("deck");
+  if (!box) return;
+  const LABEL = { cho_duyet: "Chờ thầy duyệt", da_duyet: "Đã vào kho lớp", tu_choi: "Thầy góp ý lại", rieng: "Kho riêng", cho_mang: "Chờ mạng" };
+  const cards = [...S.myCards].sort((a, b) => String(b.thoi_gian).localeCompare(String(a.thoi_gian)));
+  if (!cards.length) { put(box, el("p", { class: "note" }, "Chưa có thẻ nào. Nạp thẻ đầu tiên ở trên nhé!")); return; }
+  put(box, ...cards.map(cd => {
+    const st = S.queue.some(b => b.ma_ban_ghi === cd.ma_ban_ghi) ? "cho_mang" : (cd.trang_thai || "rieng");
+    const lex = DATA.lexicon.find(w => w.en === cd.tu_tieng_anh);
+    const ex = String(cd.tinh_huong_mau || "").split(" — ")[1] || cd.tu_tieng_anh;
+    return el("div", { class: "sugg" },
+      el("span", { class: "e", "aria-hidden": "true" }, lex?.emoji || "🃏"),
+      el("div", { class: "t" }, el("div", { class: "en" }, cd.tu_tieng_anh), el("div", { class: "ex" }, `${ex} — ${cd.nghia_tieng_viet}`)),
+      el("span", { class: "status st-" + st }, LABEL[st] || st),
+      el("button", { class: "mini", onclick: () => speak(ex), "aria-label": "Nghe " + cd.tu_tieng_anh }, "🔊"));
+  }));
+}
+
+/* ───────────── 3. NHÓM MÌNH: tiếp sức đồng đội ───────────── */
+function renderTeam() {
+  const t = teamsList().find(x => x.ma_doi === S.me?.ma_doi);
+  const others = S.help.filter(h => !h.cua_em);
+  const helpCards = others.map(h => {
+    const q = S.questions.find(x => x.id === h.ma_cau_hoi);
+    const sent = S.helpSent[h.ma_ban_ghi];
+    const tips = ["Bạn bấm 🔊 nghe lại nhé", "Bạn đọc chậm từng chữ nhé", "Bạn xem 💡 gợi ý tiếng Việt nhé", "Mình tin bạn làm được 🙌"];
+    if (q?.chu_de === "so_spelling") tips.splice(1, 0, "Để ý đuôi -teen hay -ty nhé");
+    let guesses = [];
+    if (q) {
+      const opts = [q.luachon_1, q.luachon_2, q.luachon_3, q.luachon_4].filter(Boolean);
+      if (q.kieu === "danh_van" || !opts.length) guesses = [`Chữ đầu tiên là "${chuan(q.dap_an_dung)[0]}"`];
+      else guesses = opts.map(o => `Mình nghĩ là: ${o}`);
+    }
+    return el("div", { class: "card" },
+      el("h2", null, `🙋 ${h.ten_hoc_sinh} đang cần tiếp sức`),
+      q ? el("p", { class: "qtext", style: "font-size:19px" }, q.cau_hoi) : el("p", { class: "sub" }, "Câu hỏi này không còn trong kho."),
+      q ? el("div", { class: "tools" }, el("button", { class: "tool listen", onclick: () => speak(q.noi_dung_nghe || q.cau_hoi) }, "🔊 Nghe câu này")) : null,
+      (h.tiep_suc || []).length ? el("div", { class: "note" }, "Đã tiếp sức: " + h.tiep_suc.map(m => `${m.ten_hoc_sinh} (“${m.ghi_chu}”)`).join("; ")) : null,
+      sent ? el("div", { class: "feedback win", style: "font-size:16px" }, "💌 Em đã gửi tiếp sức. Cảm ơn em!") :
+        el("div", null,
+          el("p", { class: "note" }, "Chọn một lời tiếp sức để gửi bạn:"),
+          el("div", { class: "choices" }, guesses.concat(tips).map(g => el("button", { class: "choice", style: "font-size:15px;min-height:52px", onclick: () => sendHelp(h, g) }, g)))));
+  });
+  put($main, 
+    el("h1", null, "Nhóm mình 🤝"),
+    el("div", { class: "card" },
+      el("h2", null, t ? `${t.ten_doi}: đã cứu ${teamTotal(t.ma_doi)}/${t.muc_tieu || 30} con tin` : "Nhóm của em"),
+      el("p", { class: "sub" }, "Mỗi bạn góp sức, cả nhóm cùng về đích. Không cần nhanh — cần đúng và cùng nhau."),
+      t ? el("p", null, "Thành viên: ", t.thanh_vien.join(", ")) : null,
+      S.me?.vai_tro ? el("p", { class: "note" }, "Vai trò gợi ý của em: " + S.me.vai_tro) : null),
+    ...(connected() ? (helpCards.length ? helpCards : [el("div", { class: "card" }, el("p", { class: "sub" }, "Hiện chưa bạn nào cần tiếp sức. Khi có, bạn ấy sẽ hiện ở đây 💌"))])
+      : [el("div", { class: "card" }, el("p", { class: "sub" }, "Đang ở chế độ tự học nên chưa thấy lời nhờ của đồng đội. Khi thầy nối lớp, phần này sẽ hiện các bạn cần tiếp sức."))]));
+}
+function sendHelp(h, text) {
+  record("ho_tro", { lien_ket: h.ma_ban_ghi, ghi_chu: text });
+  S.helpSent[h.ma_ban_ghi] = true; store.set("helpsent_" + HS, S.helpSent);
+  (h.tiep_suc ||= []).push({ ten_hoc_sinh: S.me.ten, ghi_chu: text });
+  toast("Đã gửi tiếp sức cho " + h.ten_hoc_sinh + " 💌");
+  renderNav(); renderTeam();
+}
+
+/* ───────────── 4. BẠN NẠP – BẠN DẠY (thầy chia sẻ màn hình) ───────────── */
+function boardApp() {
+  const B = { cards: [], order: [], i: 0, reveal: false, teams: [], totals: {}, err: "" };
+  const demo = () => DATA.lexicon.filter(w => w.tinh_huong === "look").slice(0, 6).map((w, i) => ({ ma_ban_ghi: "demo" + i, ten_hoc_sinh: ["Na", "Bin", "Bông", "Tí", "Su", "Mít"][i], tu_tieng_anh: w.en, nghia_tieng_viet: w.vi[0], tinh_huong_mau: `How does he look? — He looks ${w.en}.` }));
+  function roundRobin(cards) {
+    const by = {}; cards.forEach(c => (by[c.ten_hoc_sinh] ||= []).push(c));
+    Object.values(by).forEach(a => a.sort(() => Math.random() - .5));
+    const owners = shuffle(Object.keys(by)), out = [];
+    while (owners.some(o => by[o].length)) owners.forEach(o => { if (by[o].length) out.push(by[o].shift()); });
+    return out;
+  }
+  async function load() {
+    if (API) {
+      try { const d = await apiGet({}); B.teams = d.doi; B.totals = d.tong_theo_doi || {}; const ids = B.cards.map(c => c.ma_ban_ghi).join(); B.cards = d.the_lop || []; if (ids !== B.cards.map(c => c.ma_ban_ghi).join() || !B.order.length) B.order = roundRobin(B.cards); B.err = ""; }
+      catch { B.err = "Mạng chậm — đang dùng dữ liệu đã tải."; }
+    }
+    if (!B.cards.length && !API) { B.cards = demo(); B.order = roundRobin(B.cards); }
+    draw();
+  }
+  function draw() {
+    const card = B.order[B.i % Math.max(1, B.order.length)];
+    const [question, sentence] = String(card?.tinh_huong_mau || "").split(" — ");
+    const sit = DATA.situations.find(s => s.cau_hoi.replace(/\?$/, "").toLowerCase() === String(question || "").replace(/\?$/, "").toLowerCase()) || DATA.situations[0];
+    const lex = card && DATA.lexicon.find(w => w.en === card.tu_tieng_anh);
+    const teams = B.teams.length ? B.teams : teamsList();
+    put($app, el("div", { class: "board" },
+      el("header", { class: "top" }, el("div", { class: "top-in" },
+        el("div", { class: "hello" }, el("div", null, el("b", null, "Bạn nạp – Bạn dạy"), " · thẻ từ cả lớp đã nạp"), el("span", { class: "pill" + (API ? "" : " solo") }, API ? (B.err || `${B.cards.length} thẻ đã duyệt`) : "Thẻ minh hoạ (chưa nối lớp)")),
+        el("div", { class: "teams" }, teams.slice(0, 2).map(t => { const n = Number(B.totals[t.ma_doi]) || 0, g = t.muc_tieu || 30;
+          return el("div", { class: "team" }, el("div", { class: "team-h" }, el("div", null, t.ten_doi), el("span", null, `🐰 ${n}/${g}`)), el("div", { class: "bar" }, el("i", { style: `width:${Math.min(100, n / g * 100)}%` }))); })))),
+      card ? el("div", { class: "stage" }, el("div", null,
+        el("div", { class: "owner" }, `Chủ thẻ: ${card.ten_hoc_sinh}`),
+        el("p", { class: "sub", style: "font-size:18px" }, `${card.ten_hoc_sinh} đọc câu hỏi và diễn tả (nét mặt, động tác) — cả lớp cùng đoán từ tiếng Anh!`),
+        el("div", { class: "big-e", "aria-hidden": "true" }, B.reveal ? (lex?.emoji || sit.emoji) : sit.emoji),
+        el("div", { class: "big-q" }, question || sit.cau_hoi),
+        B.reveal ? el("div", null, el("div", { class: "big-a" }, sentence || card.tu_tieng_anh), el("div", { class: "big-vi" }, card.nghia_tieng_viet)) : el("div", { class: "big-vi" }, "❓ ❓ ❓"),
+        el("div", { class: "row", style: "justify-content:center;max-width:640px;margin:20px auto 0" },
+          el("button", { class: "btn alt", onclick: () => speak(question || sit.cau_hoi) }, "🔊 Nghe câu hỏi"),
+          el("button", { class: "btn sun", onclick: () => { B.reveal = !B.reveal; draw(); if (B.reveal) speak(sentence || card.tu_tieng_anh); } }, B.reveal ? "🙈 Úp thẻ" : "👀 Lật thẻ"),
+          el("button", { class: "btn", onclick: () => { B.i++; B.reveal = false; draw(); } }, "Thẻ tiếp ➜")),
+        el("p", { class: "note" }, `Thẻ ${(B.i % B.order.length) + 1}/${B.order.length} · mỗi lượt đổi chủ thẻ để bạn nào cũng được dẫn`)))
+        : el("div", { class: "stage" }, el("div", null, el("div", { class: "big-e" }, "🃏"), el("h2", null, "Chưa có thẻ nào được duyệt"), el("p", { class: "sub" }, "Các em nạp thẻ ở mục “Thẻ từ”, thầy duyệt ở màn hình của thầy, thẻ sẽ hiện ở đây.")))));
+  }
+  load(); setInterval(() => { if (!B.reveal) load(); }, 20000);
+}
+
+/* ───────────── 5. MÀN HÌNH CỦA THẦY ───────────── */
+function teacherApp() {
+  let pin = sessionStorage.getItem("sc_pin") || "", data = null, err = "", busy = false;
+  async function load() {
+    if (!API || !pin) return draw();
+    busy = true;
+    try { data = await apiPost({ hanh_dong: "gv_xem", pin }); err = ""; sessionStorage.setItem("sc_pin", pin); }
+    catch (e) { err = e.message || "Không kết nối được"; if (/PIN/.test(err)) { pin = ""; sessionStorage.removeItem("sc_pin"); data = null; } }
+    busy = false; draw();
+  }
+  async function decide(ma, qd) {
+    try { await apiPost({ hanh_dong: "gv_duyet", pin, ma_ban_ghi: ma, quyet_dinh: qd }); toast(qd === "da_duyet" ? "Đã duyệt vào kho lớp" : "Đã trả lại thẻ"); }
+    catch (e) { toast("Chưa lưu được: " + e.message); }
+    load();
+  }
+  function linkOf(code) { return location.origin + location.pathname + "?hs=" + encodeURIComponent(code); }
+  function draw() {
+    const apiInput = el("input", { class: "field", placeholder: "https://script.google.com/macros/s/…/exec", value: store.get("api_override", ""), "aria-label": "URL Apps Script để thử" });
+    const settings = el("div", { class: "card" }, el("h2", null, "⚙️ Kết nối"),
+      el("p", { class: "sub" }, API_URL ? "Đã dán URL Apps Script trong file — mọi máy học sinh dùng URL này." : "File chưa có URL Apps Script. Dán URL vào dòng API_URL trong index.html để các em đồng bộ. Ô dưới đây chỉ để thầy thử trên máy này."),
+      API_URL ? null : el("div", null, apiInput, el("div", { class: "row" }, el("button", { class: "btn alt", onclick: () => { store.set("api_override", apiInput.value.trim()); location.reload(); } }, "Lưu trên máy này"))));
+    if (!API) { put($app, el("main", { class: "wrap" }, el("h1", null, "Màn hình của thầy"), settings)); return; }
+    if (!pin || !data) {
+      const p = el("input", { class: "field", type: "password", inputmode: "numeric", placeholder: "Mã PIN của thầy", "aria-label": "Mã PIN" });
+      put($app, el("main", { class: "wrap" }, el("h1", null, "Màn hình của thầy"),
+        el("div", { class: "card" }, el("h2", null, "Nhập mã PIN"), el("p", { class: "sub" }, "PIN nằm trong nhật ký khi chạy hàm setup (Apps Script)."), p,
+          err ? el("div", { class: "vi" }, err) : null,
+          el("div", { class: "row" }, el("button", { class: "btn", disabled: busy, onclick: () => { pin = p.value.trim(); load(); } }, busy ? "Đang mở…" : "Mở"))), settings));
+      return;
+    }
+    const st = data.trang_thai;
+    put($app, el("main", { class: "wrap" },
+      el("h1", null, "Màn hình của thầy"),
+      el("p", { class: "sub" }, el("a", { href: "?man=lop", target: "_blank" }, "Mở “Bạn nạp – Bạn dạy” để chia sẻ Zoom ↗"), err ? " · " + err : ""),
+      el("div", { class: "card" }, el("h2", null, "🏁 Tiến độ"), st.doi.map(t => { const n = Number(st.tong_theo_doi[t.ma_doi]) || 0; return el("div", { style: "margin:8px 0" }, el("div", { class: "team-h" }, el("div", null, t.ten_doi), el("span", null, `${n}/${t.muc_tieu}`)), el("div", { class: "bar" }, el("i", { style: `width:${Math.min(100, n / t.muc_tieu * 100)}%` }))); })),
+      el("div", { class: "card" }, el("h2", null, `🃏 Thẻ chờ duyệt (${data.the_cho_duyet.length})`),
+        data.the_cho_duyet.length ? data.the_cho_duyet.map(c => el("div", { class: "sugg" },
+          el("div", { class: "t" }, el("div", { class: "en" }, c.tu_tieng_anh, " — ", c.nghia_tieng_viet), el("div", { class: "ex" }, `${c.ten_hoc_sinh} (${c.ma_doi}) · ${c.tinh_huong_mau}`)),
+          el("button", { class: "mini add", onclick: () => decide(c.ma_ban_ghi, "da_duyet") }, "Duyệt"),
+          el("button", { class: "mini done", onclick: () => decide(c.ma_ban_ghi, "tu_choi") }, "Trả lại"))) : el("p", { class: "note" }, "Không có thẻ nào chờ duyệt.")),
+      el("div", { class: "card" }, el("h2", null, `🙋 Đang nhờ hỗ trợ (${data.loi_nho_mo.length})`),
+        data.loi_nho_mo.length ? data.loi_nho_mo.map(h => el("div", { class: "msg" }, `${h.ten_hoc_sinh} (${h.ten_doi}) · câu ${h.ma_cau_hoi} · ${new Date(h.thoi_gian).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}`)) : el("p", { class: "note" }, "Không ai đang chờ.")),
+      el("div", { class: "card" }, el("h2", null, "🔗 Link riêng từng em (gửi qua Zalo)"),
+        el("p", { class: "note" }, "Số con tin từng em chỉ thầy thấy — các em không thấy bảng xếp hạng."),
+        el("table", null, el("thead", null, el("tr", null, el("th", null, "Em"), el("th", null, "Nhóm"), el("th", null, "Đã cứu"), el("th", null, ""))),
+          el("tbody", null, data.hoc_sinh.map(h => el("tr", null, el("td", null, h.ten), el("td", null, h.ten_doi), el("td", null, h.da_cuu),
+            el("td", null, h.ma_link ? el("button", { class: "mini", onclick: async () => { try { await navigator.clipboard.writeText(linkOf(h.ma_link)); toast("Đã chép link của " + h.ten); } catch { prompt("Chép link:", linkOf(h.ma_link)); } } }, "Chép link") : "chạy capMaLink")))))),
+      settings));
+  }
+  load(); setInterval(() => { if (pin && document.visibilityState === "visible") load(); }, 20000);
+}
+
+/* ───────────── Khởi động ───────────── */
+if (qs.get("man") === "lop") boardApp();
+else if (qs.get("gv")) teacherApp();
+else { shell(); startPolling(); }
+</script>
+</body>
+</html>
