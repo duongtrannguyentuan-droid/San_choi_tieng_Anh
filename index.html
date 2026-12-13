@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1f6f5c">
 <title>Sân chơi tiếng Anh · Giải cứu con tin</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Giải cứu">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
 <style>
@@ -377,7 +384,12 @@ async function apiPost(body) {
 }
 
 /* ───────────── Trạng thái học sinh ───────────── */
-const HS = (qs.get("hs") || "").trim();
+/* Mã của em: lấy từ đuôi link (?hs=...), nếu không có thì dùng mã máy đã nhớ (bé gõ một lần) */
+const chuanMa = v => { v = String(v || "").trim(); const m = v.match(/[?&]hs=([^&#\s]+)/); return decodeURIComponent(m ? m[1] : v).replace(/\s+/g, "").toLowerCase().slice(0, 40); };
+const HS_LINK = chuanMa(qs.get("hs"));
+const HS = HS_LINK || chuanMa(store.get("ma_em", ""));
+if (HS_LINK) store.set("ma_em", HS_LINK);
+function doiMa() { store.set("ma_em", ""); store.set("solo_ok", false); location.href = location.pathname; }
 const S = {
   view: "play", topic: "tat_ca", online: false, syncing: false, lastOk: 0,
   me: store.get("me_" + HS, null),
@@ -534,7 +546,8 @@ function renderNav() {
 }
 function renderView() {
   S.placeholder = false;
-  if (S.badLink) { put($main, el("div", { class: "card" }, el("h2", null, "Link này chưa đúng"), el("p", { class: "sub" }, "Em nhờ thầy gửi lại link riêng của em nhé. Trong lúc chờ, em vẫn có thể chơi ở chế độ tự học."))); return; }
+  if (S.badLink) { put($main, el("div", { class: "card" }, el("h2", null, "Mã này chưa đúng"), el("p", { class: "sub" }, "Em kiểm tra lại mã thầy gửi, hoặc nhờ thầy gửi lại nhé."), el("div", { class: "row" }, el("button", { class: "btn sun", onclick: doiMa }, "Gõ lại mã của em")))); return; }
+  if (API && !HS && !store.get("solo_ok", false)) { renderNhapMa(); S.placeholder = true; return; }
   if (!S.me) { renderPickProfile(); S.placeholder = true; return; }
   if (S.view === "play") renderPlay();
   else if (S.view === "cards") renderCards();
@@ -547,6 +560,32 @@ function onData() {
   if (S.view === "team") renderTeam();
   if (S.view === "play") updateHelpBox();
   if (S.view === "cards") renderDeck();
+}
+
+/* Bé mở biểu tượng chung lần đầu: gõ mã của mình một lần, máy nhớ cho lần sau */
+function renderNhapMa() {
+  const o = el("input", { class: "field", id: "ma-em", placeholder: "Ví dụ: k7m2pqrs", maxlength: 300, autocomplete: "off", autocapitalize: "none", spellcheck: "false", "aria-label": "Mã của em", style: "font-size:22px;letter-spacing:2px;text-align:center" });
+  const msg = el("p", { class: "note", role: "status" });
+  const go = async () => {
+    const ma = chuanMa(o.value);
+    if (ma.length < 4) { msg.textContent = "Em gõ đủ mã thầy gửi nhé."; o.focus(); return; }
+    msg.textContent = "Đang tìm tên của em…"; btn.disabled = true;
+    try {
+      const d = await apiGet({ hs: ma });
+      if (!d.me) { msg.textContent = "Mã này chưa đúng — em xem lại từng chữ nhé."; btn.disabled = false; o.select(); return; }
+      store.set("ma_em", ma); store.set("cache_" + ma, d);
+      msg.textContent = "Chào " + d.me.ten + "! 🎉"; location.href = location.pathname;
+    } catch { msg.textContent = "Mạng đang chậm — em thử lại sau một chút nhé."; btn.disabled = false; }
+  };
+  o.addEventListener("keydown", e => { if (e.key === "Enter") go(); });
+  const btn = el("button", { class: "btn sun", id: "vao-lop", onclick: go }, "Vào lớp 🗝️");
+  put($main,
+    el("h1", null, "Chào em! 👋"),
+    el("p", { class: "sub" }, "Em gõ mã thầy gửi. Chỉ cần gõ một lần — lần sau mở là vào ngay."),
+    el("div", { class: "card" }, el("h2", null, "Mã của em"), o, el("div", { class: "row" }, btn), msg),
+    el("p", { class: "note", style: "text-align:center" }, el("button", { class: "tool", onclick: () => { store.set("solo_ok", true); shell(); } }, "Chưa có mã? Chơi tự học")));
+  if ($top) $top.hidden = true; if ($nav) $nav.hidden = true;
+  setTimeout(() => o.focus(), 50);
 }
 
 /* Chế độ tự học: em chọn nhóm và tên trên máy của mình (không gửi đi đâu) */
@@ -836,7 +875,9 @@ function renderTeam() {
       el("h2", null, t ? `${t.ten_doi}: đã cứu ${teamTotal(t.ma_doi)}/${t.muc_tieu || 30} con tin` : "Nhóm của em"),
       el("p", { class: "sub" }, "Mỗi bạn góp sức, cả nhóm cùng về đích. Không cần nhanh — cần đúng và cùng nhau."),
       t ? el("p", null, "Thành viên: ", t.thanh_vien.join(", ")) : null,
-      S.me?.vai_tro ? el("p", { class: "note" }, "Vai trò gợi ý của em: " + S.me.vai_tro) : null),
+      S.me?.vai_tro ? el("p", { class: "note" }, "Vai trò gợi ý của em: " + S.me.vai_tro) : null,
+      API && !HS ? el("p", { class: "note" }, "Có mã thầy gửi rồi? ", el("button", { class: "tool", id: "go-ma", onclick: doiMa }, "Gõ mã của em")) : null,
+      connected() ? el("p", { class: "note" }, "Không phải " + (S.me?.ten || "em") + "? ", el("button", { class: "tool", id: "doi-ma", onclick: () => { if (confirm("Máy này sẽ quên mã hiện tại để gõ mã khác. Tiếp tục?")) doiMa(); } }, "Đổi mã")) : null),
     ...(connected() ? (helpCards.length ? helpCards : [el("div", { class: "card" }, el("p", { class: "sub" }, "Hiện chưa bạn nào cần tiếp sức. Khi có, bạn ấy sẽ hiện ở đây 💌"))])
       : [el("div", { class: "card" }, el("p", { class: "sub" }, "Đang ở chế độ tự học nên chưa thấy lời nhờ của đồng đội. Khi thầy nối lớp, phần này sẽ hiện các bạn cần tiếp sức."))]));
 }
@@ -938,8 +979,8 @@ function teacherApp() {
         data.loi_nho_mo.length ? data.loi_nho_mo.map(h => el("div", { class: "msg" }, `${h.ten_hoc_sinh} (${h.ten_doi}) · câu ${h.ma_cau_hoi} · ${new Date(h.thoi_gian).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}`)) : el("p", { class: "note" }, "Không ai đang chờ.")),
       el("div", { class: "card" }, el("h2", null, "🔗 Link riêng từng em (gửi qua Zalo)"),
         el("p", { class: "note" }, "Số con tin từng em chỉ thầy thấy — các em không thấy bảng xếp hạng."),
-        el("table", null, el("thead", null, el("tr", null, el("th", null, "Em"), el("th", null, "Nhóm"), el("th", null, "Đã cứu"), el("th", null, ""))),
-          el("tbody", null, data.hoc_sinh.map(h => el("tr", null, el("td", null, h.ten), el("td", null, h.ten_doi), el("td", null, h.da_cuu),
+        el("table", null, el("thead", null, el("tr", null, el("th", null, "Em"), el("th", null, "Nhóm"), el("th", null, "Mã"), el("th", null, "Đã cứu"), el("th", null, ""))),
+          el("tbody", null, data.hoc_sinh.map(h => el("tr", null, el("td", null, h.ten), el("td", null, h.ten_doi), el("td", { style: "font-family:ui-monospace,Menlo,monospace;font-weight:800;letter-spacing:1px" }, h.ma_link || ""), el("td", null, h.da_cuu),
             el("td", null, h.ma_link ? el("button", { class: "mini", onclick: async () => { try { await navigator.clipboard.writeText(linkOf(h.ma_link)); toast("Đã chép link của " + h.ten); } catch { prompt("Chép link:", linkOf(h.ma_link)); } } }, "Chép link") : "chạy capMaLink")))))),
       settings));
   }
