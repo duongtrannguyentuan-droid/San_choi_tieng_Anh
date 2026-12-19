@@ -476,7 +476,7 @@ async function poll() {
       if (d.cau_hoi && d.cau_hoi.length) S.questions = d.cau_hoi;
       S.teams = d.doi; S.totals = d.tong_theo_doi || {}; S.myServer = d.cua_em || 0;
       S.solved = new Set(d.cau_da_cuu || []); S.queue.forEach(b => { if (b.loai_ban_ghi === "cuu_con_tin" && b.tinh_diem !== false && b.ma_cau_hoi) S.solved.add(b.ma_cau_hoi); });
-      const wasOk = S.deviceOk; S.deviceOk = d.thiet_bi_ok !== false; S.phutNha = d.phut_nha_thiet_bi || 5; if (wasOk !== S.deviceOk) S.wasBad = true;
+      S.lyDoMay = d.ly_do_may || ""; const wasOk = S.deviceOk; S.deviceOk = d.thiet_bi_ok !== false; S.phutNha = d.phut_nha_thiet_bi || 5; if (wasOk !== S.deviceOk) S.wasBad = true;
       S.classCards = d.the_lop || [];
       // Giữ lời nhờ vừa gửi (còn trong hàng đợi hoặc mới gửi < 60 giây) nếu máy chủ chưa kịp trả về
       const fromServer = new Set((d.loi_nho || []).map(h => h.ma_ban_ghi));
@@ -574,7 +574,7 @@ function onData() {
 /* Link của em đang mở trên máy khác: không cho chơi chung một tài khoản để lấy điểm */
 function renderOtherDevice() {
   put($main, el("div", { class: "card" },
-    el("h2", null, "📱 Link của " + (S.me?.ten || "em") + " đang mở trên một máy khác"),
+    el("h2", null, S.lyDoMay === "may_dang_giu_link_khac" ? "📱 Trình duyệt này đang chơi bằng link của bạn khác" : "📱 Link của " + (S.me?.ten || "em") + " đang mở trên một máy khác"),
     el("p", { class: "sub" }, "Mỗi bạn chơi bằng link riêng trên máy của mình nhé. Điểm chỉ được ghi ở một máy."),
     el("p", { class: "note" }, `Nếu em vừa đổi máy: đóng app ở máy cũ rồi chờ khoảng ${S.phutNha || 5} phút, hoặc nhờ thầy bấm "Mở khoá máy".`),
     el("div", { class: "row" }, el("button", { class: "btn", onclick: () => { poll(); toast("Đang kiểm tra lại…"); } }, "🔄 Thử lại"))));
