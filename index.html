@@ -384,11 +384,15 @@ async function apiPost(body) {
 }
 
 /* ───────────── Trạng thái học sinh ───────────── */
+/** Ngày hôm nay theo giờ Việt Nam (để tự học cũng tính lại từ 0 mỗi ngày) */
+const ngayVN = () => new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
 /* Mã của em: lấy từ đuôi link (?hs=...), nếu không có thì dùng mã máy đã nhớ (bé gõ một lần) */
 const chuanMa = v => { v = String(v || "").trim(); const m = v.match(/[?&]hs=([^&#\s]+)/); return decodeURIComponent(m ? m[1] : v).replace(/\s+/g, "").toLowerCase().slice(0, 40); };
 const HS_LINK = chuanMa(qs.get("hs"));
 const HS = HS_LINK || chuanMa(store.get("ma_em", ""));
 if (HS_LINK) store.set("ma_em", HS_LINK);
+/* Mã máy: mỗi trình duyệt tự tạo một mã ngẫu nhiên (không phải thông tin cá nhân) để mỗi link chỉ ghi điểm trên một máy */
+const TB = (() => { let t = store.get("tb", ""); if (!/^[a-z0-9]{12,40}$/.test(t)) { t = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => (b % 36).toString(36)).join(""); store.set("tb", t); } return t; })();
 function doiMa() { store.set("ma_em", ""); store.set("solo_ok", false); location.href = location.pathname; }
 const S = {
   view: "play", topic: "tat_ca", online: false, syncing: false, lastOk: 0,
@@ -396,8 +400,9 @@ const S = {
   questions: DATA.questions, teams: null, totals: {}, myServer: 0,
   classCards: [], myCards: store.get("cards_" + (HS || "solo"), []), help: [],
   queue: store.get("queue_" + (HS || "solo"), []),
-  solo: store.get("solo", { totals: {}, mine: 0 }),
+  solo: (() => { const d = store.get("solo", null); return d && d.ngay === ngayVN() ? d : { ngay: ngayVN(), totals: {}, mine: 0 }; })(),
   helpSent: store.get("helpsent_" + (HS || "solo"), {}),
+  solved: new Set(), deviceOk: true,
 };
 const cache = store.get("cache_" + HS, null);
 if (cache) setTimeout(() => nhanKhoTu(cache));
@@ -418,7 +423,7 @@ function teamsList() {
   DATA.groups.forEach(g => { m[g.ma_doi] ??= { ma_doi: g.ma_doi, ten_doi: g.ten_doi, muc_tieu: Number(g.muc_tieu_doi) || 30, thanh_vien: [] }; m[g.ma_doi].thanh_vien.push(g.ten_hoc_sinh); });
   return Object.values(m);
 }
-function pendingCount(loai, maDoi) { return S.queue.filter(b => b.loai_ban_ghi === loai && (!maDoi || maDoi === S.me?.ma_doi)).length; }
+function pendingCount(loai, maDoi) { return S.queue.filter(b => b.loai_ban_ghi === loai && (!maDoi || maDoi === S.me?.ma_doi) && (loai !== "cuu_con_tin" || b.tinh_diem !== false)).length; }
 function teamTotal(maDoi) {
   if (!connected()) return (S.solo.totals[maDoi] || 0);
   return (Number(S.totals[maDoi]) || 0) + (maDoi === S.me?.ma_doi ? pendingCount("cuu_con_tin") : 0);
@@ -442,11 +447,12 @@ async function flush() {
   flushing = true; renderStatus();
   const batch = S.queue.slice(0, 40);
   try {
-    await apiPost({ hanh_dong: "ghi", hs: HS, ban_ghi: batch });
+    const res = await apiPost({ hanh_dong: "ghi", hs: HS, tb: TB, ban_ghi: batch.map(({ tinh_diem, ...b }) => b) });
+    if (res.dung_may === false) { S.deviceOk = false; S.queue = []; store.set("queue_" + HS, S.queue); flushing = false; onData(); return; }
     const sent = new Set(batch.map(b => b.ma_ban_ghi));
     S.queue = S.queue.filter(b => !sent.has(b.ma_ban_ghi)); store.set("queue_" + HS, S.queue);
     // Đã gửi: cộng tạm vào số của máy chủ cho tới lần tải kế tiếp (tránh thanh tiến độ bị tụt)
-    const cuu = batch.filter(b => b.loai_ban_ghi === "cuu_con_tin").length;
+    const cuu = batch.filter(b => b.loai_ban_ghi === "cuu_con_tin" && b.tinh_diem !== false).length;
     if (cuu && S.me) { S.totals[S.me.ma_doi] = (Number(S.totals[S.me.ma_doi]) || 0) + cuu; S.myServer += cuu; }
     S.online = true; S.lastOk = Date.now();
     flushing = false;
@@ -462,13 +468,15 @@ async function poll() {
   if (!connected() || polling) return;
   polling = true;
   try {
-    const d = await apiGet({ hs: HS });
+    const d = await apiGet({ hs: HS, tb: TB });
     if (!d.me) { S.badLink = true; }
     else {
       S.badLink = false;
       S.me = d.me; store.set("me_" + HS, d.me);
       if (d.cau_hoi && d.cau_hoi.length) S.questions = d.cau_hoi;
       S.teams = d.doi; S.totals = d.tong_theo_doi || {}; S.myServer = d.cua_em || 0;
+      S.solved = new Set(d.cau_da_cuu || []); S.queue.forEach(b => { if (b.loai_ban_ghi === "cuu_con_tin" && b.tinh_diem !== false && b.ma_cau_hoi) S.solved.add(b.ma_cau_hoi); });
+      const wasOk = S.deviceOk; S.deviceOk = d.thiet_bi_ok !== false; S.phutNha = d.phut_nha_thiet_bi || 5; if (wasOk !== S.deviceOk) S.wasBad = true;
       S.classCards = d.the_lop || [];
       // Giữ lời nhờ vừa gửi (còn trong hàng đợi hoặc mới gửi < 60 giây) nếu máy chủ chưa kịp trả về
       const fromServer = new Set((d.loi_nho || []).map(h => h.ma_ban_ghi));
@@ -524,9 +532,9 @@ function renderTop() {
   const teams = teamsList();
   put($top, el("div", { class: "top-in" },
     el("div", { class: "hello" },
-      el("div", null, S.me ? ["Chào ", el("b", null, S.me.ten), " · em đã cứu ", el("b", { id: "my-count" }, myTotal())] : "Sân chơi tiếng Anh"),
+      el("div", null, S.me ? ["Chào ", el("b", null, S.me.ten), " · buổi này em cứu ", el("b", { id: "my-count" }, myTotal())] : "Sân chơi tiếng Anh"),
       el("span", { id: "sync", class: "pill" })),
-    el("div", { class: "teams" }, teams.slice(0, 2).map(t => {
+    el("div", { class: "teams" }, teams.map(t => {
       const n = teamTotal(t.ma_doi), goal = t.muc_tieu || 30, pct = Math.min(100, Math.round(n / goal * 100));
       return el("div", { class: "team" + (S.me && S.me.ma_doi === t.ma_doi ? " mine" : ""), "data-team": t.ma_doi },
         el("div", { class: "team-h" }, el("div", { title: S.me && S.me.ma_doi === t.ma_doi ? "Nhóm của em" : false }, S.me && S.me.ma_doi === t.ma_doi ? "⭐ " : "", t.ten_doi), el("span", null, `🐰 ${n}/${goal}`)),
@@ -549,6 +557,7 @@ function renderView() {
   if (S.badLink) { put($main, el("div", { class: "card" }, el("h2", null, "Mã này chưa đúng"), el("p", { class: "sub" }, "Em kiểm tra lại mã thầy gửi, hoặc nhờ thầy gửi lại nhé."), el("div", { class: "row" }, el("button", { class: "btn sun", onclick: doiMa }, "Gõ lại mã của em")))); return; }
   if (API && !HS && !store.get("solo_ok", false)) { renderNhapMa(); S.placeholder = true; return; }
   if (!S.me) { renderPickProfile(); S.placeholder = true; return; }
+  if (connected() && !S.deviceOk) { renderOtherDevice(); S.placeholder = true; return; }
   if (S.view === "play") renderPlay();
   else if (S.view === "cards") renderCards();
   else renderTeam();
@@ -556,10 +565,19 @@ function renderView() {
 function onData() {
   renderTop(); renderNav();
   // Màn "đang mở"/"link sai" chỉ là tạm: có dữ liệu rồi thì vẽ lại toàn bộ
-  if (S.badLink || S.placeholder || S.wasBad) { S.wasBad = S.badLink; renderView(); return; }
+  if (S.badLink || S.placeholder || S.wasBad) { S.wasBad = S.badLink || !S.deviceOk; renderView(); return; }
   if (S.view === "team") renderTeam();
   if (S.view === "play") updateHelpBox();
   if (S.view === "cards") renderDeck();
+}
+
+/* Link của em đang mở trên máy khác: không cho chơi chung một tài khoản để lấy điểm */
+function renderOtherDevice() {
+  put($main, el("div", { class: "card" },
+    el("h2", null, "📱 Link của " + (S.me?.ten || "em") + " đang mở trên một máy khác"),
+    el("p", { class: "sub" }, "Mỗi bạn chơi bằng link riêng trên máy của mình nhé. Điểm chỉ được ghi ở một máy."),
+    el("p", { class: "note" }, `Nếu em vừa đổi máy: đóng app ở máy cũ rồi chờ khoảng ${S.phutNha || 5} phút, hoặc nhờ thầy bấm "Mở khoá máy".`),
+    el("div", { class: "row" }, el("button", { class: "btn", onclick: () => { poll(); toast("Đang kiểm tra lại…"); } }, "🔄 Thử lại"))));
 }
 
 /* Bé mở biểu tượng chung lần đầu: gõ mã của mình một lần, máy nhớ cho lần sau */
@@ -618,7 +636,11 @@ function questionPool() {
   return pool.length ? pool : all;
 }
 function nextQuestion() {
-  const pool = questionPool();
+  const all = questionPool();
+  // Ưu tiên câu em chưa cứu trong buổi này; cứu hết rồi thì vẫn luyện tiếp nhưng không cộng điểm
+  const fresh = connected() ? all.filter(q => !S.solved.has(q.id)) : all;
+  const pool = fresh.length ? fresh : all;
+  if (connected() && !fresh.length && !P.allDoneToast) { P.allDoneToast = true; toast(S.topic === "tat_ca" ? "🏅 Em đã cứu hết các câu buổi này! Giờ là luyện thêm (không cộng điểm)." : "🏅 Chủ đề này em đã cứu hết — chọn chủ đề khác để ghi thêm điểm nhé!"); }
   if (P.later.length && Math.random() < .35) { const id = P.later.shift(); const q = pool.find(x => x.id === id); if (q) return startQuestion(q); }
   if (P.idx >= P.order.length) { P.order = shuffle(pool.map(q => q.id)); P.idx = 0; }
   const q = pool.find(x => x.id === P.order[P.idx++]) || pick(pool);
@@ -641,7 +663,7 @@ function renderPlay() {
   if (!P.cur) return nextQuestion();
   const c = P.cur, q = c.q;
   const topicChips = el("div", { class: "chips", role: "tablist", "aria-label": "Chủ đề" }, TOPICS.map(([k, label]) =>
-    el("button", { class: "chip" + (S.topic === k ? " on" : ""), role: "tab", "aria-selected": S.topic === k, onclick: () => { S.topic = k; P.order = []; P.idx = 0; P.later = []; nextQuestion(); } }, label)));
+    el("button", { class: "chip" + (S.topic === k ? " on" : ""), role: "tab", "aria-selected": S.topic === k, onclick: () => { S.topic = k; P.order = []; P.idx = 0; P.later = []; P.allDoneToast = false; nextQuestion(); } }, label)));
   const listenText = q.noi_dung_nghe || q.cau_hoi.replace(/^[^\w]+/u, "");
   const card = el("section", { class: "card", "aria-live": "polite" },
     el("div", { class: "scene" },
@@ -731,7 +753,10 @@ function win() {
   if (helpers.length) c.feedback = `🎉 Cả nhóm cùng cứu được bạn ${c.animal[1]}! Cảm ơn ${helpers.join(", ")} đã tiếp sức.`;
   else if (c.tries > 0) c.feedback = pick([`🎉 Em đã tự sửa và cứu được bạn ${c.animal[1]}!`, `🌟 Tự sửa lỗi — giỏi lắm ${name}! Bạn ${c.animal[1]} được tự do rồi.`]);
   else c.feedback = pick([`🎉 Tuyệt! Em cứu được bạn ${c.animal[1]}!`, `🌟 Chính xác! Bạn ${c.animal[1]} cảm ơn ${name}!`, `✨ Lồng mở rồi! ${name} giỏi quá!`]);
-  record("cuu_con_tin", { ma_cau_hoi: c.q.id, ghi_chu: helpers.length ? "Tiếp sức: " + helpers.join(", ") : (c.tries ? "Tự sửa sau " + c.tries + " lần" : "") });
+  const scoring = !connected() || !S.solved.has(c.q.id);
+  if (!scoring) c.feedback += " (Câu này em đã cứu rồi nên không cộng thêm điểm — thử câu mới nhé!)";
+  if (connected()) S.solved.add(c.q.id);
+  record("cuu_con_tin", { tinh_diem: scoring, ma_cau_hoi: c.q.id, ghi_chu: helpers.length ? "Tiếp sức: " + helpers.join(", ") : (c.tries ? "Tự sửa sau " + c.tries + " lần" : "") });
   if (c.helpId) record("xong_nho", { lien_ket: c.helpId });
   speak(chuan(c.q.dap_an_dung));
   confetti();
@@ -748,6 +773,7 @@ function askTeam() {
   }
   const b = record("nho_nhom", { ma_cau_hoi: c.q.id, ghi_chu: c.q.cau_hoi });
   c.helpId = b.ma_ban_ghi;
+  c.helpAt = Date.now();
   S.help.push({ ma_ban_ghi: b.ma_ban_ghi, ten_hoc_sinh: S.me.ten, ma_cau_hoi: c.q.id, cua_em: true, tiep_suc: [], taoLuc: Date.now() });
   if (c.state === "wrong") c.state = "ask";
   renderPlay();
@@ -765,6 +791,8 @@ function updateHelpBox() {
   const h = S.help.find(x => x.ma_ban_ghi === c.helpId);
   const msgs = h?.tiep_suc || [];
   const queued = S.queue.some(b => b.ma_ban_ghi === c.helpId);
+  // Lời nhờ chỉ sống 1 phút: hết hạn mà chưa ai tiếp sức thì ẩn đi, em có thể nhờ lại
+  if (!h && !queued && Date.now() - (c.helpAt || 0) > 60000) { c.helpId = null; put(box); return; }
   put(box, el("div", { class: "help-box" },
     el("b", null, msgs.length ? "💌 Đồng đội tiếp sức:" : queued ? "⏳ Lời nhờ sẽ được gửi khi có mạng" : `🤝 Đã nhờ ${S.me?.ten_doi || "nhóm"} — chờ bạn tiếp sức nhé`),
     msgs.map(m => el("div", { class: "msg" }, `${m.ten_hoc_sinh}: ${m.ghi_chu}`)),
@@ -950,6 +978,27 @@ function teacherApp() {
     catch (e) { toast("Chưa lưu được: " + e.message); }
     load();
   }
+  async function buoiMoi() {
+    if (!confirm("Bắt đầu buổi mới? Thanh tiến độ của cả lớp sẽ về 0. Kết quả các buổi trước vẫn được giữ trong Sheet.")) return;
+    try { await apiPost({ hanh_dong: "gv_buoi_moi", pin }); toast("Đã bắt đầu buổi mới — cả lớp về 0"); }
+    catch (e) { toast("Chưa làm được: " + e.message); }
+    load();
+  }
+  async function moKhoa(h) {
+    if (!confirm(`Mở khoá máy cho ${h.ten}? Máy kế tiếp mở link của em sẽ được ghi điểm.`)) return;
+    try { await apiPost({ hanh_dong: "gv_mo_khoa_may", pin, ma_link: h.ma_link }); toast("Đã mở khoá máy cho " + h.ten); }
+    catch (e) { toast("Chưa làm được: " + e.message); }
+    load();
+  }
+  const chon = {};   // ma_link → ma_doi mới (thầy chọn rồi bấm Lưu)
+  async function luuDoiNhom() {
+    const ds = Object.entries(chon).map(([ma_link, ma_doi_moi]) => ({ ma_link, ma_doi_moi }));
+    if (!ds.length) return toast("Chưa đổi nhóm em nào");
+    try { const r = await apiPost({ hanh_dong: "gv_doi_nhom", pin, doi: ds }); toast(`Đã đổi nhóm ${r.da_doi} em`); Object.keys(chon).forEach(k => delete chon[k]); }
+    catch (e) { toast("Chưa lưu được: " + e.message); }
+    load();
+  }
+  const gioVN = iso => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", timeZone: "Asia/Ho_Chi_Minh" }); };
   function linkOf(code) { return location.origin + location.pathname + "?hs=" + encodeURIComponent(code); }
   function draw() {
     const apiInput = el("input", { class: "field", placeholder: "https://script.google.com/macros/s/…/exec", value: store.get("api_override", ""), "aria-label": "URL Apps Script để thử" });
@@ -969,7 +1018,9 @@ function teacherApp() {
     put($app, el("main", { class: "wrap" },
       el("h1", null, "Màn hình của thầy"),
       el("p", { class: "sub" }, el("a", { href: "?man=lop", target: "_blank" }, "Mở “Bạn nạp – Bạn dạy” để chia sẻ Zoom ↗"), err ? " · " + err : ""),
-      el("div", { class: "card" }, el("h2", null, "🏁 Tiến độ"), st.doi.map(t => { const n = Number(st.tong_theo_doi[t.ma_doi]) || 0; return el("div", { style: "margin:8px 0" }, el("div", { class: "team-h" }, el("div", null, t.ten_doi), el("span", null, `${n}/${t.muc_tieu}`)), el("div", { class: "bar" }, el("i", { style: `width:${Math.min(100, n / t.muc_tieu * 100)}%` }))); })),
+      el("div", { class: "card" }, el("h2", null, "🏁 Tiến độ buổi này"),
+        el("p", { class: "note" }, "Tính từ " + gioVN(st.moc_buoi) + ". Mỗi ngày mới tự về 0. ", el("button", { class: "mini", id: "buoi-moi", onclick: buoiMoi }, "🔄 Bắt đầu buổi mới")),
+        st.doi.map(t => { const n = Number(st.tong_theo_doi[t.ma_doi]) || 0; return el("div", { style: "margin:8px 0" }, el("div", { class: "team-h" }, el("div", null, t.ten_doi), el("span", null, `${n}/${t.muc_tieu}`)), el("div", { class: "bar" }, el("i", { style: `width:${Math.min(100, n / t.muc_tieu * 100)}%` }))); })),
       el("div", { class: "card" }, el("h2", null, `🃏 Thẻ chờ duyệt (${data.the_cho_duyet.length})`),
         data.the_cho_duyet.length ? data.the_cho_duyet.map(c => el("div", { class: "sugg" },
           el("div", { class: "t" }, el("div", { class: "en" }, c.tu_tieng_anh, " — ", c.nghia_tieng_viet), el("div", { class: "ex" }, `${c.ten_hoc_sinh} (${c.ma_doi}) · ${c.tinh_huong_mau}`)),
@@ -977,10 +1028,17 @@ function teacherApp() {
           el("button", { class: "mini done", onclick: () => decide(c.ma_ban_ghi, "tu_choi") }, "Trả lại"))) : el("p", { class: "note" }, "Không có thẻ nào chờ duyệt.")),
       el("div", { class: "card" }, el("h2", null, `🙋 Đang nhờ hỗ trợ (${data.loi_nho_mo.length})`),
         data.loi_nho_mo.length ? data.loi_nho_mo.map(h => el("div", { class: "msg" }, `${h.ten_hoc_sinh} (${h.ten_doi}) · câu ${h.ma_cau_hoi} · ${new Date(h.thoi_gian).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}`)) : el("p", { class: "note" }, "Không ai đang chờ.")),
+      el("div", { class: "card", id: "doi-nhom" }, el("h2", null, "🔀 Đổi nhóm"),
+        el("p", { class: "note" }, "Có bạn nghỉ làm lệch quân số? Chọn nhóm mới cho từng em rồi bấm Lưu (đổi chỗ 2 bạn: chọn cho cả hai). Con tin em đã cứu trước đó vẫn tính cho nhóm cũ; từ lúc đổi mới tính cho nhóm mới."),
+        el("table", null, el("tbody", null, data.hoc_sinh.filter(h => h.ma_link).map(h => el("tr", null, el("td", null, h.ten),
+          el("td", null, el("select", { class: "field", style: "padding:6px", "aria-label": "Nhóm của " + h.ten, onchange: e => { if (e.target.value === h.ma_doi) delete chon[h.ma_link]; else chon[h.ma_link] = e.target.value; } },
+            st.doi.map(t => el("option", { value: t.ma_doi, selected: (chon[h.ma_link] || h.ma_doi) === t.ma_doi }, t.ten_doi)))))))),
+        el("div", { class: "row" }, el("button", { class: "btn", id: "luu-doi-nhom", onclick: luuDoiNhom }, "💾 Lưu đổi nhóm"))),
       el("div", { class: "card" }, el("h2", null, "🔗 Link riêng từng em (gửi qua Zalo)"),
         el("p", { class: "note" }, "Số con tin từng em chỉ thầy thấy — các em không thấy bảng xếp hạng."),
-        el("table", null, el("thead", null, el("tr", null, el("th", null, "Em"), el("th", null, "Nhóm"), el("th", null, "Mã"), el("th", null, "Đã cứu"), el("th", null, ""))),
-          el("tbody", null, data.hoc_sinh.map(h => el("tr", null, el("td", null, h.ten), el("td", null, h.ten_doi), el("td", { style: "font-family:ui-monospace,Menlo,monospace;font-weight:800;letter-spacing:1px" }, h.ma_link || ""), el("td", null, h.da_cuu),
+        el("table", { id: "bang-link" }, el("thead", null, el("tr", null, el("th", null, "Em"), el("th", null, "Nhóm"), el("th", null, "Mã"), el("th", null, "Buổi này"), el("th", null, "Tất cả"), el("th", null, "Máy"), el("th", null, ""))),
+          el("tbody", null, data.hoc_sinh.map(h => el("tr", null, el("td", null, h.ten), el("td", null, h.ten_doi), el("td", { style: "font-family:ui-monospace,Menlo,monospace;font-weight:800;letter-spacing:1px" }, h.ma_link || ""), el("td", null, h.da_cuu), el("td", null, h.da_cuu_tat_ca ?? h.da_cuu),
+            el("td", null, h.may?.giu ? [h.may.phut_truoc < 2 ? "🟢 đang chơi" : `⚪ ${h.may.phut_truoc} phút trước`, " ", el("button", { class: "mini", onclick: () => moKhoa(h) }, "Mở khoá máy")] : "—"),
             el("td", null, h.ma_link ? el("button", { class: "mini", onclick: async () => { try { await navigator.clipboard.writeText(linkOf(h.ma_link)); toast("Đã chép link của " + h.ten); } catch { prompt("Chép link:", linkOf(h.ma_link)); } } }, "Chép link") : "chạy capMaLink")))))),
       settings));
   }
