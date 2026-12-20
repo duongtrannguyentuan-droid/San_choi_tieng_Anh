@@ -390,9 +390,19 @@ const ngayVN = () => new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 1
 const chuanMa = v => { v = String(v || "").trim(); const m = v.match(/[?&]hs=([^&#\s]+)/); return decodeURIComponent(m ? m[1] : v).replace(/\s+/g, "").toLowerCase().slice(0, 40); };
 const HS_LINK = chuanMa(qs.get("hs"));
 const HS = HS_LINK || chuanMa(store.get("ma_em", ""));
-if (HS_LINK) store.set("ma_em", HS_LINK);
+/* Link riêng của máy này trong buổi (máy chủ xác nhận) — để nút "Về link của em" đưa bé quay lại */
+const mayLink = () => store.get("may_link", null);
 /* Mã máy: mỗi trình duyệt tự tạo một mã ngẫu nhiên (không phải thông tin cá nhân) để mỗi link chỉ ghi điểm trên một máy */
 const TB = (() => { let t = store.get("tb", ""); if (!/^[a-z0-9]{12,40}$/.test(t)) { t = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => (b % 36).toString(36)).join(""); store.set("tb", t); } return t; })();
+/* Dấu phần cứng: giống nhau giữa các trình duyệt trên cùng một máy — chỉ để thầy thấy gợi ý "có thể cùng máy" */
+const DM = (() => {
+  try {
+    const x = [screen.width, screen.height, screen.colorDepth, devicePixelRatio, navigator.hardwareConcurrency || 0, navigator.deviceMemory || 0,
+      navigator.maxTouchPoints || 0, navigator.platform || "", Intl.DateTimeFormat().resolvedOptions().timeZone || ""].join("|");
+    let h = 5381; for (let i = 0; i < x.length; i++) h = ((h << 5) + h + x.charCodeAt(i)) >>> 0;
+    return "d" + h.toString(36);
+  } catch { return ""; }
+})();
 function doiMa() { store.set("ma_em", ""); store.set("solo_ok", false); location.href = location.pathname; }
 const S = {
   view: "play", topic: "tat_ca", online: false, syncing: false, lastOk: 0,
@@ -403,6 +413,8 @@ const S = {
   solo: (() => { const d = store.get("solo", null); return d && d.ngay === ngayVN() ? d : { ngay: ngayVN(), totals: {}, mine: 0 }; })(),
   helpSent: store.get("helpsent_" + (HS || "solo"), {}),
   solved: new Set(), deviceOk: true,
+  // Chưa được máy chủ xác nhận máy này là máy của link → chưa cho chơi (trừ khi máy đã được xác nhận trước đó)
+  daKiemMay: Boolean(HS && mayLink()?.ma === HS),
 };
 const cache = store.get("cache_" + HS, null);
 if (cache) setTimeout(() => nhanKhoTu(cache));
@@ -447,8 +459,8 @@ async function flush() {
   flushing = true; renderStatus();
   const batch = S.queue.slice(0, 40);
   try {
-    const res = await apiPost({ hanh_dong: "ghi", hs: HS, tb: TB, ban_ghi: batch.map(({ tinh_diem, ...b }) => b) });
-    if (res.dung_may === false) { S.deviceOk = false; S.queue = []; store.set("queue_" + HS, S.queue); flushing = false; onData(); return; }
+    const res = await apiPost({ hanh_dong: "ghi", hs: HS, tb: TB, dm: DM, ban_ghi: batch.map(({ tinh_diem, ...b }) => b) });
+    if (res.dung_may === false) { S.deviceOk = false; S.daKiemMay = true; S.wasBad = true; S.lyDoMay = res.ly_do_may || S.lyDoMay || ""; S.queue = []; store.set("queue_" + HS, S.queue); flushing = false; onData(); return; }
     const sent = new Set(batch.map(b => b.ma_ban_ghi));
     S.queue = S.queue.filter(b => !sent.has(b.ma_ban_ghi)); store.set("queue_" + HS, S.queue);
     // Đã gửi: cộng tạm vào số của máy chủ cho tới lần tải kế tiếp (tránh thanh tiến độ bị tụt)
@@ -468,7 +480,7 @@ async function poll() {
   if (!connected() || polling) return;
   polling = true;
   try {
-    const d = await apiGet({ hs: HS, tb: TB });
+    const d = await apiGet({ hs: HS, tb: TB, dm: DM });
     if (!d.me) { S.badLink = true; }
     else {
       S.badLink = false;
@@ -476,7 +488,11 @@ async function poll() {
       if (d.cau_hoi && d.cau_hoi.length) S.questions = d.cau_hoi;
       S.teams = d.doi; S.totals = d.tong_theo_doi || {}; S.myServer = d.cua_em || 0;
       S.solved = new Set(d.cau_da_cuu || []); S.queue.forEach(b => { if (b.loai_ban_ghi === "cuu_con_tin" && b.tinh_diem !== false && b.ma_cau_hoi) S.solved.add(b.ma_cau_hoi); });
-      S.lyDoMay = d.ly_do_may || ""; const wasOk = S.deviceOk; S.deviceOk = d.thiet_bi_ok !== false; S.phutNha = d.phut_nha_thiet_bi || 5; if (wasOk !== S.deviceOk) S.wasBad = true;
+      S.lyDoMay = d.ly_do_may || ""; S.tenLinkCuaMay = d.ten_link_cua_may || "";
+      const wasOk = S.deviceOk, wasChecked = S.daKiemMay; S.deviceOk = d.thiet_bi_ok !== false; S.daKiemMay = true; S.phutNha = d.phut_nha_thiet_bi || 5;
+      if (wasOk !== S.deviceOk || !wasChecked) S.wasBad = true;
+      if (S.deviceOk) { store.set("ma_em", HS); store.set("may_link", { ma: HS, ten: d.me.ten }); }
+      else { S.queue = []; store.set("queue_" + HS, S.queue); }
       S.classCards = d.the_lop || [];
       // Giữ lời nhờ vừa gửi (còn trong hàng đợi hoặc mới gửi < 60 giây) nếu máy chủ chưa kịp trả về
       const fromServer = new Set((d.loi_nho || []).map(h => h.ma_ban_ghi));
@@ -532,7 +548,7 @@ function renderTop() {
   const teams = teamsList();
   put($top, el("div", { class: "top-in" },
     el("div", { class: "hello" },
-      el("div", null, S.me ? ["Chào ", el("b", null, S.me.ten), " · buổi này em cứu ", el("b", { id: "my-count" }, myTotal())] : "Sân chơi tiếng Anh"),
+      el("div", null, S.me && !(connected() && (!S.deviceOk || !S.daKiemMay)) ? ["Chào ", el("b", null, S.me.ten), " · buổi này em cứu ", el("b", { id: "my-count" }, myTotal())] : "Sân chơi tiếng Anh"),
       el("span", { id: "sync", class: "pill" })),
     el("div", { class: "teams" }, teams.map(t => {
       const n = teamTotal(t.ma_doi), goal = t.muc_tieu || 30, pct = Math.min(100, Math.round(n / goal * 100));
@@ -557,6 +573,7 @@ function renderView() {
   if (S.badLink) { put($main, el("div", { class: "card" }, el("h2", null, "Mã này chưa đúng"), el("p", { class: "sub" }, "Em kiểm tra lại mã thầy gửi, hoặc nhờ thầy gửi lại nhé."), el("div", { class: "row" }, el("button", { class: "btn sun", onclick: doiMa }, "Gõ lại mã của em")))); return; }
   if (API && !HS && !store.get("solo_ok", false)) { renderNhapMa(); S.placeholder = true; return; }
   if (!S.me) { renderPickProfile(); S.placeholder = true; return; }
+  if (connected() && !S.daKiemMay) { put($main, el("div", { class: "card" }, el("h2", null, "🔎 Đang kiểm tra máy của em…"), el("p", { class: "sub" }, "Chờ một chút nhé. Nếu mạng chậm, em bấm Thử lại."), el("div", { class: "row" }, el("button", { class: "btn", onclick: () => { poll(); toast("Đang kiểm tra lại…"); } }, "🔄 Thử lại")))); S.placeholder = true; return; }
   if (connected() && !S.deviceOk) { renderOtherDevice(); S.placeholder = true; return; }
   if (S.view === "play") renderPlay();
   else if (S.view === "cards") renderCards();
@@ -565,19 +582,38 @@ function renderView() {
 function onData() {
   renderTop(); renderNav();
   // Màn "đang mở"/"link sai" chỉ là tạm: có dữ liệu rồi thì vẽ lại toàn bộ
-  if (S.badLink || S.placeholder || S.wasBad) { S.wasBad = S.badLink || !S.deviceOk; renderView(); return; }
+  if (S.badLink || S.placeholder || S.wasBad) { S.wasBad = S.badLink || !S.deviceOk || !S.daKiemMay; renderView(); return; }
   if (S.view === "team") renderTeam();
   if (S.view === "play") updateHelpBox();
   if (S.view === "cards") renderDeck();
 }
 
-/* Link của em đang mở trên máy khác: không cho chơi chung một tài khoản để lấy điểm */
+/* Bị chặn: link này đang chơi trên máy khác, hoặc máy này đã chơi bằng link của bạn khác trong buổi */
 function renderOtherDevice() {
+  const ten = S.me?.ten || "bạn này";
+  const cua = mayLink();
+  const veLink = cua && cua.ma && cua.ma !== HS ? el("button", { class: "btn sun", onclick: () => { location.href = location.pathname + "?hs=" + encodeURIComponent(cua.ma); } }, "⬅️ Về link của " + (cua.ten || "em")) : null;
+  const thuLai = el("button", { class: "btn alt", onclick: () => { poll(); toast("Đang kiểm tra lại…"); } }, "🔄 Thử lại");
+  if (S.lyDoMay === "may_cua_ban_khac") {
+    put($main, el("div", { class: "card" },
+      el("h2", null, "🔒 Máy này là máy của " + (S.tenLinkCuaMay || "một bạn khác")),
+      el("p", { class: "sub" }, `Buổi này máy đã chơi bằng link của ${S.tenLinkCuaMay || "bạn khác"}, nên không mở được link của ${ten}. Mỗi máy chỉ chơi một link — em quay về link của mình nhé!`),
+      el("p", { class: "note" }, "Máy dùng chung với anh chị em trong nhà? Em nhắn thầy bấm “Mở khoá máy”."),
+      el("div", { class: "row" }, veLink, thuLai)));
+    return;
+  }
+  if (S.lyDoMay === "chua_co_ma_may") {
+    put($main, el("div", { class: "card" },
+      el("h2", null, "🔒 Trình duyệt này chưa ghi điểm được"),
+      el("p", { class: "sub" }, "Em mở link bằng Chrome hoặc Safari bình thường (không dùng chế độ ẩn danh) nhé."),
+      el("div", { class: "row" }, thuLai)));
+    return;
+  }
   put($main, el("div", { class: "card" },
-    el("h2", null, S.lyDoMay === "may_dang_giu_link_khac" ? "📱 Trình duyệt này đang chơi bằng link của bạn khác" : "📱 Link của " + (S.me?.ten || "em") + " đang mở trên một máy khác"),
-    el("p", { class: "sub" }, "Mỗi bạn chơi bằng link riêng trên máy của mình nhé. Điểm chỉ được ghi ở một máy."),
-    el("p", { class: "note" }, `Nếu em vừa đổi máy: đóng app ở máy cũ rồi chờ khoảng ${S.phutNha || 5} phút, hoặc nhờ thầy bấm "Mở khoá máy".`),
-    el("div", { class: "row" }, el("button", { class: "btn", onclick: () => { poll(); toast("Đang kiểm tra lại…"); } }, "🔄 Thử lại"))));
+    el("h2", null, "🔒 Link của " + ten + " đang chơi trên một máy khác"),
+    el("p", { class: "sub" }, `Mỗi link chỉ của một bạn và chỉ ghi điểm trên một máy. Nếu em không phải ${ten}, em mở link của mình nhé!`),
+    el("p", { class: "note" }, `Đúng là ${ten} và vừa đổi máy? Tắt sân chơi ở máy cũ rồi chờ khoảng ${S.phutNha || 5} phút, hoặc nhắn thầy bấm “Mở khoá máy”.`),
+    el("div", { class: "row" }, veLink, thuLai)));
 }
 
 /* Bé mở biểu tượng chung lần đầu: gõ mã của mình một lần, máy nhớ cho lần sau */
@@ -676,6 +712,8 @@ function renderPlay() {
       q.goi_y_tieng_viet ? el("button", { class: "tool", onclick: () => { c.showVi = !c.showVi; renderPlay(); }, "aria-expanded": c.showVi }, c.showVi ? "Ẩn gợi ý" : "💡 Gợi ý tiếng Việt") : null,
       c.state !== "won" ? el("button", { class: "tool", onclick: askTeam }, "🤝 Nhờ nhóm") : null),
     c.showVi && q.goi_y_tieng_viet ? el("div", { class: "vi" }, q.goi_y_tieng_viet) : null,
+    connected() && c.state !== "won" && S.solved.has(q.id) ? el("div", { class: "vi", role: "note" }, "🔁 Câu này em đã cứu rồi — làm lại sẽ không cộng điểm. ",
+      el("button", { class: "mini", onclick: () => { P.later = P.later.filter(id => id !== q.id); nextQuestion(); } }, "Tìm câu mới ➡️")) : null,
     c.kieu === "chon" ? renderChoices(c) : renderSpelling(c),
     renderFeedback(c),
     el("div", { id: "help-box" }));
@@ -979,13 +1017,13 @@ function teacherApp() {
     load();
   }
   async function buoiMoi() {
-    if (!confirm("Bắt đầu buổi mới? Thanh tiến độ của cả lớp sẽ về 0. Kết quả các buổi trước vẫn được giữ trong Sheet.")) return;
+    if (!confirm("Bắt đầu buổi mới? Thanh tiến độ của cả lớp sẽ về 0 và mọi khoá máy được gỡ. Kết quả các buổi trước vẫn được giữ trong Sheet.")) return;
     try { await apiPost({ hanh_dong: "gv_buoi_moi", pin }); toast("Đã bắt đầu buổi mới — cả lớp về 0"); }
     catch (e) { toast("Chưa làm được: " + e.message); }
     load();
   }
   async function moKhoa(h) {
-    if (!confirm(`Mở khoá máy cho ${h.ten}? Máy kế tiếp mở link của em sẽ được ghi điểm.`)) return;
+    if (!confirm(`Mở khoá máy cho ${h.ten}? Máy kế tiếp mở link của em sẽ được ghi điểm, và máy của em (nếu lỡ mở link bạn khác) được thả ra.`)) return;
     try { await apiPost({ hanh_dong: "gv_mo_khoa_may", pin, ma_link: h.ma_link }); toast("Đã mở khoá máy cho " + h.ten); }
     catch (e) { toast("Chưa làm được: " + e.message); }
     load();
@@ -999,6 +1037,17 @@ function teacherApp() {
     load();
   }
   const gioVN = iso => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", timeZone: "Asia/Ho_Chi_Minh" }); };
+  function mayCuaEm(h) {
+    const m = h.may || {};
+    const dong = [];
+    if (m.giu) dong.push(el("div", null, m.phut_truoc < 2 ? "🟢 đang chơi" : `⚪ ${m.phut_truoc} phút trước`));
+    if (m.chan) dong.push(el("div", { style: "color:#b4442c;font-weight:700" }, m.chan.ly_do === "may_cua_ban_khac"
+      ? `⛔ Máy của ${m.chan.ten_khac || "bạn khác"} thử mở link này (${m.chan.n} lần, ${m.chan.phut_truoc} phút trước)`
+      : `⛔ Một máy khác thử mở link này (${m.chan.n} lần, ${m.chan.phut_truoc} phút trước)`));
+    if (m.cung_may) dong.push(el("div", { style: "color:#9a6a00" }, `⚠️ Có thể cùng máy với ${m.cung_may.join(", ")}`));
+    if (m.giu || m.chan) dong.push(el("button", { class: "mini", onclick: () => moKhoa(h) }, "Mở khoá máy"));
+    return dong.length ? dong : "—";
+  }
   function linkOf(code) { return location.origin + location.pathname + "?hs=" + encodeURIComponent(code); }
   function draw() {
     const apiInput = el("input", { class: "field", placeholder: "https://script.google.com/macros/s/…/exec", value: store.get("api_override", ""), "aria-label": "URL Apps Script để thử" });
@@ -1038,7 +1087,7 @@ function teacherApp() {
         el("p", { class: "note" }, "Số con tin từng em chỉ thầy thấy — các em không thấy bảng xếp hạng."),
         el("table", { id: "bang-link" }, el("thead", null, el("tr", null, el("th", null, "Em"), el("th", null, "Nhóm"), el("th", null, "Mã"), el("th", null, "Buổi này"), el("th", null, "Tất cả"), el("th", null, "Máy"), el("th", null, ""))),
           el("tbody", null, data.hoc_sinh.map(h => el("tr", null, el("td", null, h.ten), el("td", null, h.ten_doi), el("td", { style: "font-family:ui-monospace,Menlo,monospace;font-weight:800;letter-spacing:1px" }, h.ma_link || ""), el("td", null, h.da_cuu), el("td", null, h.da_cuu_tat_ca ?? h.da_cuu),
-            el("td", null, h.may?.giu ? [h.may.phut_truoc < 2 ? "🟢 đang chơi" : `⚪ ${h.may.phut_truoc} phút trước`, " ", el("button", { class: "mini", onclick: () => moKhoa(h) }, "Mở khoá máy")] : "—"),
+            el("td", null, mayCuaEm(h)),
             el("td", null, h.ma_link ? el("button", { class: "mini", onclick: async () => { try { await navigator.clipboard.writeText(linkOf(h.ma_link)); toast("Đã chép link của " + h.ten); } catch { prompt("Chép link:", linkOf(h.ma_link)); } } }, "Chép link") : "chạy capMaLink")))))),
       settings));
   }
